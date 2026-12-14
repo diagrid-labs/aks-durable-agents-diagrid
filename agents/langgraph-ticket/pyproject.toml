@@ -1,0 +1,22 @@
+[project]
+name = "ticket-agent"
+version = "0.1.0"
+description = "A durable LangGraph support-ticket agent on Diagrid, running on AKS."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # The diagrid package brings DaprWorkflowGraphRunner, which turns every
+    # LangGraph node into a durable Dapr Workflow activity.
+    "diagrid[langgraph]==0.5.5",
+    # diagrid asks for dapr>=1.19.0; pinned exactly so an upgrade cannot move
+    # the runtime under the demo without a diff.
+    "dapr==1.19.0",
+    "langchain-openai==1.8.5",
+    "langgraph==1.2.25",
+]
+
+[dependency-groups]
+dev = ["pytest==8.4.2"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

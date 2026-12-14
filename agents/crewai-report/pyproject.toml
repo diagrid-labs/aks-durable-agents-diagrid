@@ -1,0 +1,21 @@
+[project]
+name = "report-crew"
+version = "0.1.0"
+description = "A durable CrewAI report crew on Diagrid, running on AKS."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # The diagrid package brings DaprWorkflowAgentRunner, which turns the CrewAI
+    # agent loop into a durable Dapr Workflow: one call_llm_activity per model
+    # turn and one execute_tool_activity per tool call.
+    "diagrid[crewai]==0.5.5",
+    # diagrid asks for dapr>=1.19.0; pinned exactly so an upgrade cannot move
+    # the runtime under the demo without a diff.
+    "dapr==1.19.0",
+]
+
+[dependency-groups]
+dev = ["pytest==8.4.2"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
