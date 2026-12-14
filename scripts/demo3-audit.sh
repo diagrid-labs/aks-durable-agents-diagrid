@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Demo 3: the run is signed, and anyone can check it without us.
+#
+# Run it with a workflow id, or with none to pick the most recent completed
+# one:  ./scripts/demo3-audit.sh [workflow-id]
+#
+# The strong version of this demo uses the run from demo 1 — the one that
+# survived losing its pod. "It finished after I killed it" and "here is the
+# proof nothing was altered" are better together than apart.
+set -euo pipefail
+
+PROJECT="${PROJECT:-reactor-demos}"
+AGENT="${AGENT:-ticket-agent}"
+OUT_DIR="${OUT_DIR:-./audit}"
+
+WORKFLOW_ID="${1:-}"
+if [[ -z "$WORKFLOW_ID" ]]; then
+  WORKFLOW_ID=$(diagrid workflow list --id "$AGENT" --project "$PROJECT" -o json |
+    python -c 'import json,sys; items=json.load(sys.stdin); items=items if isinstance(items,list) else items.get("items",[]); print(next(w["workflowId"] for w in items if w.get("status","").lower()=="completed"))')
+fi
+
+mkdir -p "$OUT_DIR"
+echo "==> run $WORKFLOW_ID"
+
+# 1. What the Console shows, in the terminal: the verification section.
+echo
+echo "--- 1. Diagrid says this run is verified ---"
+# Summarised by a script, not grepped: "status" matches inside the payload,
+# and the payload is tens of thousands of characters. See verify-summary.py.
+diagrid workflow get "$WORKFLOW_ID" --id "$AGENT" --project "$PROJECT" -o json 2>/dev/null |
+  python "$(dirname "$0")/verify-summary.py"
+
+# 2. The receipt. --verify checks it before writing, so a bad export fails
+#    here rather than in front of an audience.
+echo
+echo "--- 2. Export it as a signed archive ---"
+diagrid workflow archive export "$WORKFLOW_ID" --id "$AGENT" --project "$PROJECT" \
+  --verify --out "$OUT_DIR/receipt.json"
+
+# 3. The CA bundle. Everything after this point works with no Diagrid account,
+#    no network and no trust in us — which is the claim being made.
+echo
+echo "--- 3. Take the trust anchor ---"
+diagrid workflow archive trust-anchor --project "$PROJECT" > "$OUT_DIR/trust.pem"
+echo "wrote $OUT_DIR/trust.pem"
+
+echo
+echo "--- 4. Verify offline ---"
+diagrid workflow archive verify "$OUT_DIR/receipt.json" --trust-anchor "$OUT_DIR/trust.pem"
+
+echo
+echo "--- 5. Who signed it ---"
+# The SPIFFE ID names the project namespace and the agent, and the issuer is
+# the Dapr sentry running in this cluster. The certificate is short-lived:
+# it was valid for the run, not for the laptop showing it.
+diagrid workflow archive print-certs "$OUT_DIR/receipt.json" |
+  grep -iE "spiffe|issuer|not after" | head -4
+
+echo
+echo "Next: ./scripts/demo3-tamper.sh $OUT_DIR"
