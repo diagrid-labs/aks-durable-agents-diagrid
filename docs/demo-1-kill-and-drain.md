@@ -81,9 +81,13 @@ The run shows `completed` in the Console, with every step and which pod ran it.
 **"Did it just start over?"** No — and the log is the evidence. A restart that
 redid the work would print four tool lines on the new pod. It printed one.
 
-**"What if the tool had side effects?"** A completed activity is never re-run.
-An activity interrupted mid-flight is retried, so tools must be idempotent —
-the same thing you would do with any queue consumer.
+**"What if the tool had side effects?"** Within a run, a completed activity is
+never re-run; an activity interrupted mid-flight is retried, so tools have to
+be idempotent. Be precise about the boundary: that guarantee is per run. A
+ticket redelivered by the queue in demo 2 starts a *new* run — the runner
+mints its own instance id per request — so a tool with real side effects needs
+its own idempotency key. The session id in `consumer/consumer.py` is the id to
+build one from.
 
 **"Where is the state?"** In the PostgreSQL that Diagrid installed in this
 cluster: `kubectl get pods -n shared-postgresql`. It never leaves.

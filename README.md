@@ -12,7 +12,7 @@ the in-cluster agent dials out to. `kubectl get pods -A` shows the lot.
 | # | Demo | What the audience sees | Script |
 |---|------|------------------------|--------|
 | 1 | Kill and drain | A ticket is half-answered, the pod is deleted, another pod finishes the ticket without redoing the work | [docs/demo-1-kill-and-drain.md](docs/demo-1-kill-and-drain.md) |
-| 2 | Scale with KEDA | 30 tickets land on a queue, pods multiply, the queue drains, pods go away | [docs/demo-2-scale-with-keda.md](docs/demo-2-scale-with-keda.md) |
+| 2 | Scale with KEDA | 60 tickets land on a queue, pods multiply, the queue drains, pods go away | [docs/demo-2-scale-with-keda.md](docs/demo-2-scale-with-keda.md) |
 | 3 | Audit trail | The run is exported, verified offline, then altered by one field and rejected | [docs/demo-3-audit-trail.md](docs/demo-3-audit-trail.md) |
 
 Two agents, two frameworks, one project: a **LangGraph** ticket agent and a
@@ -37,7 +37,7 @@ tampered with.
 
 ## Build it
 
-Four scripts, in order. They are idempotent; re-running skips what exists.
+Three scripts, in order. They are idempotent; re-running skips what exists.
 
 ```bash
 ./scripts/01-cluster.sh    # AKS, ACR, Azure OpenAI, Service Bus
@@ -69,7 +69,9 @@ kubectl create secret generic servicebus-keda -n agents \
   --from-literal=connection="$(az servicebus queue authorization-rule keys list -g rg-reactor-agents-demo --namespace-name sb-reactor-agents --queue-name tickets -n keda-manage --query primaryConnectionString -o tsv)"
 ```
 
-Do the same for `report-crew-connection` and `servicebus-tickets`.
+Do the same for `report-crew-connection`, and for `servicebus-tickets` — but
+that one takes the **`listen-send`** rule, not `keda-manage`. The app listens
+and sends; only KEDA needs Manage claims, and only to read the queue's length.
 
 ## Things worth knowing before you copy this
 

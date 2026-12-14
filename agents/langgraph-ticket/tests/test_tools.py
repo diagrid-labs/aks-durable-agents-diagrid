@@ -33,7 +33,7 @@ def test_check_refund_policy_is_the_slow_one(monkeypatch) -> None:
 
 
 def test_the_slow_tool_is_configurable(monkeypatch) -> None:
-    """Demo 2 runs 500 tickets through this agent and turns the wait down."""
+    """The wait is configurable, for a rehearsal that does not need it."""
     monkeypatch.setattr(tools, "SLOW_TOOL_SECONDS", 0.0)
     start = time.monotonic()
     check_refund_policy("T-1041")
@@ -56,3 +56,19 @@ def test_every_known_ticket_works_with_every_tool(monkeypatch) -> None:
     for ticket_id in TICKETS:
         for tool in TOOLS:
             assert tool(ticket_id)
+
+def test_the_default_slow_tool_wait_is_long_enough_to_kill_a_pod_in() -> None:
+    """Demo 1 needs a window to delete the pod in, and the runbook promises
+    ten seconds. The other slow-tool tests monkeypatch this value, so with
+    SLOW_TOOL_SECONDS=0 exported the whole suite passes green while the demo
+    window is gone."""
+    assert tools.SLOW_TOOL_SECONDS >= 5
+
+
+def test_draft_reply_is_deterministic() -> None:
+    """The tool demo 3 depends on. Its draft id is what the tamper script
+    searches the exported archive for, and what a replayed step has to agree
+    with — so this is the one that must never come from a clock or a random
+    number."""
+    assert tools.draft_reply("T-1041") == tools.draft_reply("T-1041")
+    assert "DRAFT-1041" in tools.draft_reply("T-1041")

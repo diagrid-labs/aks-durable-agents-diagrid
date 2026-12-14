@@ -28,5 +28,5 @@ ENV PATH="/app/.venv/bin:$PATH" \
 # A kill is the demo, so make it fast and complete: no shell between the
 # signal and the process, and no root in a public image.
 USER 1000:1000
-EXPOSE 5001 8081
+EXPOSE 5002 8081
 CMD ["python", "app.py"]

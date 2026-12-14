@@ -1,6 +1,6 @@
 """The report crew: a durable CrewAI agent on Diagrid.
 
-CrewAI drives its own loop, so there is no graph here â€” the agent is its role,
+CrewAI drives its own loop, so there is no graph here — the agent is its role,
 its goal, its backstory and its tools. DaprWorkflowAgentRunner turns that loop
 into a workflow with two activities: one model turn per call_llm_activity, one
 tool call per execute_tool_activity. The grain is one checkpoint per tool call
@@ -9,7 +9,7 @@ however the model batches them.
 Azure OpenAI is configured through litellm's own environment variables rather
 than through LLM() arguments on purpose. call_llm_activity rebuilds the model
 call inside the activity from the model name, the messages and the tool
-definitions â€” arguments passed to the constructor here do not survive that
+definitions — arguments passed to the constructor here do not survive that
 rebuild, but the environment does, because the activity runs in this process.
 """
 

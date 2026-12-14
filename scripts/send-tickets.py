@@ -3,11 +3,12 @@
 Reads the connection string from Azure at the moment it is needed and never
 writes it anywhere:
 
-    python scripts/send-tickets.py 40
+    python scripts/send-tickets.py 60
 
-Forty tickets is about right: enough backlog that KEDA keeps adding pods for
-long enough to talk over, not so much that the queue is still draining when
-the next slide is due.
+Sixty is about right. Thirty was measured end to end and drained in about a
+hundred seconds, which is faster than the segment can be narrated; sixty gives
+you the two minutes demo 2 needs without leaving the queue draining into the
+next slide.
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ def connection_string() -> str:
 
 
 def main() -> None:
-    count = int(sys.argv[1]) if len(sys.argv) > 1 else 40
+    count = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 
     with ServiceBusClient.from_connection_string(connection_string()) as client:
         with client.get_queue_sender(QUEUE) as sender:

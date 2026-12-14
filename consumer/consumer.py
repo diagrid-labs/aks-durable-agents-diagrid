@@ -6,9 +6,10 @@ the app, so the queue depth KEDA scales on would sit near zero whatever the
 backlog. The demo needs the depth to be the real backlog, which means the
 thing that scales has to be the thing that holds the message.
 
-A message is settled only when its run has finished. That is why the queue's
-lock duration is five minutes: it has to outlast a whole agent run, including
-a slow tool and a model that is thinking.
+A message is settled only when its run has finished. The queue's lock is one
+minute and main.py renews it in the background for as long as the run needs:
+a long lock would be how long the backlog stays invisible after a consumer
+dies holding it.
 """
 
 from __future__ import annotations
@@ -47,11 +48,14 @@ class Message(Protocol):
 def session_id_for(message: Message) -> str:
     """A stable session id for this message, however often it is redelivered.
 
-    The agent's workflow instance id is derived from the session id, so a
-    redelivered message rejoins the run already in flight instead of starting
-    a second one. Without this, one dropped lock becomes two agents working
-    the same ticket — visible to the audience in the Console, and the kind of
-    thing an enterprise buyer is in the room to ask about.
+    This groups a ticket's runs; it does not deduplicate them. The runner
+    mints its own instance id per request — `f"graph-{session_id}-{uuid4()}"`
+    in diagrid 0.5.5 — and POST /agent/run has no way to pin one, so a
+    redelivered message starts a NEW run that shares this prefix. What makes
+    that safe is that every tool answer is derived from fixture data: the
+    second run reaches the same draft for the same ticket. Tools with real
+    side effects would need their own idempotency key, and this is the id to
+    build it from.
     """
     return "sb-" + hashlib.sha256(message.message_id.encode()).hexdigest()[:16]
 

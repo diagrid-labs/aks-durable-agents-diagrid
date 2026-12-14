@@ -32,9 +32,10 @@ spec:
       labels: { app: ticket-consumer }
     spec:
       serviceAccountName: ticket-consumer
-      # The lock is five minutes and a run is seconds: a consumer killed
-      # mid-ticket loses its lock and the message comes back. Nothing is lost,
-      # so there is no reason to linger.
+      # A consumer killed mid-ticket loses its lock and the message comes
+      # back within the minute. Nothing is lost, so there is no reason to
+      # linger — but note that the replacement run starts from step 0, so the
+      # ticket is answered again rather than resumed.
       terminationGracePeriodSeconds: 10
       containers:
         - name: consumer

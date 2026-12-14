@@ -82,9 +82,19 @@ def test_a_probe_that_cannot_be_removed_still_reports_ready() -> None:
     assert readiness.status_code == 200
 
 
-def test_the_probe_id_is_unique_per_process() -> None:
-    """A probe left by an earlier process must not block this one's ID."""
-    assert Readiness("wf").probe_id != Readiness("wf", pid=999999).probe_id
+def test_the_probe_id_differs_between_pods() -> None:
+    """A probe left behind by an earlier pod must not block this one.
+
+    The old version of this test injected a different pid and asserted the
+    ids differed, which would pass against any implementation: in a container
+    the entrypoint is PID 1 on every pod and every restart, so a pid-derived
+    id is a constant. If a pod dies between scheduling the probe and purging
+    it, the leftover instance is non-terminal, Dapr refuses to reuse its id,
+    and every later pod fails readiness forever — restarting does not help,
+    because the next pod picks the same id.
+    """
+    same_pid = [Readiness("wf", pid=1).probe_id for _ in range(5)]
+    assert len(set(same_pid)) == 5, "two pods with PID 1 would collide"
 
 
 @pytest.mark.parametrize("refusals", [0, 3])

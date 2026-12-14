@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 import httpx
 from azure.identity import DefaultAzureCredential
@@ -17,6 +18,9 @@ from azure.servicebus import AutoLockRenewer, ServiceBusClient
 
 from consumer import AGENT_URL, QUEUE_NAME, Outcome, RateLimited, process_one
 
+# Enough that a broker outage does not become a hot loop, short enough that a
+# transient blip costs one ticket's worth of delay.
+RECEIVE_ERROR_BACKOFF_SECONDS = float(os.environ.get("RECEIVE_ERROR_BACKOFF_SECONDS", "3"))
 NAMESPACE = os.environ.get("SB_NAMESPACE_FQDN", "")
 # Workload identity is the better answer and the code below still prefers it:
 # set SB_NAMESPACE_FQDN and leave SB_CONNECTION_STRING unset. It is not what
@@ -27,12 +31,16 @@ NAMESPACE = os.environ.get("SB_NAMESPACE_FQDN", "")
 # assignment away from being the no-secret path it should be.
 CONNECTION_STRING = os.environ.get("SB_CONNECTION_STRING", "")
 # Longer than any agent run: the HTTP call holds until the workflow finishes.
-# Shorter than the queue's five-minute lock, so a hung call loses its lock
-# while this process still knows about it.
+# It is NOT bounded by the queue's lock any more — the lock is a minute and is
+# renewed underneath this call — but it is bounded by MAX_LOCK_RENEWAL_SECONDS
+# below, which has to cover this timeout plus the rate-limit backoff ladder.
 AGENT_TIMEOUT_SECONDS = float(os.environ.get("AGENT_TIMEOUT_SECONDS", "240"))
 # Renew the lock in the background for up to this long, so the queue's lock
 # duration no longer has to be as long as the slowest ticket.
-MAX_LOCK_RENEWAL_SECONDS = float(os.environ.get("MAX_LOCK_RENEWAL_SECONDS", "300"))
+# 240s for one attempt plus 155s of rate-limit backoff is already past five
+# minutes, and past the renewal window the renewer gives up silently and the
+# settle call raises MessageLockLostError. Ten minutes covers the worst path.
+MAX_LOCK_RENEWAL_SECONDS = float(os.environ.get("MAX_LOCK_RENEWAL_SECONDS", "600"))
 
 
 class Ticket:
@@ -89,20 +97,37 @@ def main() -> None:
 
     with client, renewer, client.get_queue_receiver(QUEUE_NAME, prefetch_count=0) as receiver:
         while True:
-            for message in receiver.receive_messages(max_message_count=1, max_wait_time=5):
-                renewer.register(receiver, message)
-                ticket = Ticket(message)
-                print(f"TICKET {ticket.body} (delivery {ticket.delivery_count})", flush=True)
+            # Nothing in here may end the process. A consumer that exits takes
+            # its unsettled message's lock with it and comes back as a crash
+            # loop; with enough replicas that is a queue which serves nothing
+            # while reporting itself full. Settling can fail on its own
+            # (MessageLockLostError is raised client-side once the lock has
+            # expired), so even the tidy-up is inside the guard.
+            try:
+                for message in receiver.receive_messages(max_message_count=1, max_wait_time=5):
+                    renewer.register(receiver, message)
+                    ticket = Ticket(message)
+                    print(f"TICKET {ticket.body} (delivery {ticket.delivery_count})", flush=True)
 
-                outcome = process_one(ticket, start_run)
-                print(f"TICKET {ticket.body} -> {outcome.value}", flush=True)
+                    outcome = process_one(ticket, start_run)
+                    print(f"TICKET {ticket.body} -> {outcome.value}", flush=True)
 
-                if outcome is Outcome.COMPLETE:
-                    receiver.complete_message(message)
-                elif outcome is Outcome.DEAD_LETTER:
-                    receiver.dead_letter_message(message, reason="too many deliveries")
-                else:
-                    receiver.abandon_message(message)
+                    try:
+                        if outcome is Outcome.COMPLETE:
+                            receiver.complete_message(message)
+                        elif outcome is Outcome.DEAD_LETTER:
+                            receiver.dead_letter_message(message, reason="too many deliveries")
+                        else:
+                            receiver.abandon_message(message)
+                    except Exception as error:  # noqa: BLE001
+                        # The lock is gone, so Service Bus will redeliver it
+                        # regardless. Saying so is more useful than dying.
+                        print(f"NOTE: could not settle {ticket.body}: {error}", flush=True)
+            except KeyboardInterrupt:
+                raise
+            except Exception as error:  # noqa: BLE001
+                print(f"NOTE: receive loop error, continuing: {error}", flush=True)
+                time.sleep(RECEIVE_ERROR_BACKOFF_SECONDS)
 
 
 if __name__ == "__main__":

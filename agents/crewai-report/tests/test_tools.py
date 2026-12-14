@@ -50,3 +50,13 @@ def test_every_known_topic_works_with_every_tool(monkeypatch) -> None:
     for topic_id in TOPICS:
         for tool in TOOLS:
             assert tool(topic_id)
+
+def test_the_default_slow_tool_wait_is_long_enough_to_kill_a_pod_in() -> None:
+    """The crew's slow tool is the same window as the ticket agent's."""
+    assert tools.SLOW_TOOL_SECONDS >= 5
+
+
+def test_draft_outline_is_deterministic() -> None:
+    """A replayed step and a fresh one must agree on the outline id."""
+    assert tools.draft_outline("R-201") == tools.draft_outline("R-201")
+    assert "OUTLINE-201" in tools.draft_outline("R-201")

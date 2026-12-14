@@ -25,8 +25,13 @@ def ok(_task: str, _session_id: str) -> dict:
 
 
 def test_the_same_message_always_maps_to_the_same_session() -> None:
-    """Service Bus redelivers. A second run for the same ticket would show the
-    audience two agents doing one person's work."""
+    """Service Bus redelivers, and the id has to be stable across deliveries.
+
+    This pins the hash, not a deduplication guarantee: the runner mints its
+    own workflow id per request, so a redelivered ticket is answered again
+    from the start. What this buys is that both runs share a prefix, so they
+    are visibly one ticket in the Console and in a log.
+    """
     first = session_id_for(Message("T-1041", "m-7"))
     second = session_id_for(Message("T-1041", "m-7", delivery_count=4))
     assert first == second

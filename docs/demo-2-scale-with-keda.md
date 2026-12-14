@@ -64,8 +64,10 @@ has 3,000k TPM, far more headroom than this cluster can use.
 **"What happens to a ticket if a consumer dies?"** Its lock expires and the
 message comes back. The queue lock is one minute, renewed in the background
 while a run is in flight, so a crash costs a minute at worst and nothing is
-lost. A redelivered message maps to the same session id, so it rejoins the run
-already in flight instead of starting a second one.
+lost. A redelivered message is answered again from the start, not resumed: the
+runner mints a new workflow id per request. Every tool answer comes from
+fixture data, so the second run reaches the same draft — which is the honest
+version of this answer, and the reason the tools are written that way.
 
 ## If it goes wrong
 

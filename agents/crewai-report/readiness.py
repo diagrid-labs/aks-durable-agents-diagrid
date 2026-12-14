@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 
 # Seconds before the first probe. Probing before the handshake is not merely
@@ -35,14 +36,28 @@ class Readiness:
 
     def __init__(self, workflow_name: str, pid: int | None = None) -> None:
         self.workflow_name = workflow_name
-        # Unique per process, so a probe left behind by an earlier process --
-        # a terminate or a purge can fail -- cannot block this one.
-        self.probe_id = f"readiness-probe-{pid if pid is not None else os.getpid()}"
+        # Random, not the pid. In a container the entrypoint is PID 1 on every
+        # pod and every restart, so a pid-derived id is a constant -- and if a
+        # pod dies between scheduling this probe and purging it, the leftover
+        # instance is non-terminal, Dapr refuses to reuse its id, and every
+        # later pod fails readiness forever. The pid is kept in the name only
+        # to make a leftover traceable to the process that left it.
+        self.probe_id = (
+            f"readiness-probe-{pid if pid is not None else os.getpid()}-{uuid.uuid4().hex[:8]}"
+        )
         self._ready = False
 
     @property
     def status_code(self) -> int:
-        """200 once a run can be created, 503 until then."""
+        """200 once a run can be created, 503 until then.
+
+        A startup gate, not a liveness check: this never returns to 503. If
+        the sidecar connection dies later the pod stays in the Service and
+        its POSTs hang until the caller gives up. Re-probing periodically
+        would catch that, at the cost of a throwaway workflow per probe in
+        the same list demos 1 and 3 read from; for a one-hour session the
+        gate is the part that matters.
+        """
         return 200 if self._ready else 503
 
     def probe_once(self, client) -> bool:

@@ -3,7 +3,7 @@
 # The agent connects OUT to its Diagrid sidecar, which the region runs as its
 # own deployment in the project namespace. Nothing calls into this pod to do
 # workflow work: the worker streams it over that outbound connection. That is
-# why killing this pod is safe to do on stage â€” there is no inbound traffic to
+# why killing this pod is safe to do on stage — there is no inbound traffic to
 # strand, and the replacement picks the run up from workflow history.
 apiVersion: v1
 kind: Namespace
@@ -23,8 +23,9 @@ spec:
     metadata:
       labels: { app: ticket-agent }
     spec:
-      # The demo drains a node. Give the replacement somewhere to land and do
-      # not let both replicas sit on the node that is about to go.
+      # Demo 1 deletes a pod and demo 2 scales to several: spread them, so a
+      # node going away does not take every replica with it. At replicas: 1
+      # this constraint does nothing; it earns its place once KEDA scales up.
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -69,7 +70,7 @@ spec:
             - name: SLOW_TOOL_SECONDS
               value: "10"
           # Readiness means "the workflow backend accepts runs", not "the port
-          # is open" â€” see readiness.py. A pod that lies here gets real traffic.
+          # is open" — see readiness.py. A pod that lies here gets real traffic.
           readinessProbe:
             httpGet: { path: /healthz/ready, port: readiness }
             periodSeconds: 3

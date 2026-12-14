@@ -72,6 +72,20 @@ az servicebus queue show -g "$RG" --namespace-name "$SB_NAMESPACE" -n "$SB_QUEUE
   az servicebus queue create -g "$RG" --namespace-name "$SB_NAMESPACE" -n "$SB_QUEUE" \
     --max-delivery-count 10 --lock-duration PT1M -o none
 
+# Two rules, both scoped to this one queue. The app may listen and send;
+# KEDA needs Manage, because reading a queue's length needs claims that Listen
+# and Send do not carry — with the app's key the scaler gets a 401 that
+# surfaces only as "Triggers defined in ScaledObject are not working
+# correctly" while the queue fills and nothing scales.
+az servicebus queue authorization-rule show -g "$RG" --namespace-name "$SB_NAMESPACE" \
+  --queue-name "$SB_QUEUE" -n listen-send -o none 2>/dev/null ||
+  az servicebus queue authorization-rule create -g "$RG" --namespace-name "$SB_NAMESPACE" \
+    --queue-name "$SB_QUEUE" -n listen-send --rights Listen Send -o none
+az servicebus queue authorization-rule show -g "$RG" --namespace-name "$SB_NAMESPACE" \
+  --queue-name "$SB_QUEUE" -n keda-manage -o none 2>/dev/null ||
+  az servicebus queue authorization-rule create -g "$RG" --namespace-name "$SB_NAMESPACE" \
+    --queue-name "$SB_QUEUE" -n keda-manage --rights Manage Listen Send -o none
+
 echo
 echo "Done. Next: ./scripts/02-region.sh"
 echo "  cluster:  $(az aks show -g "$RG" -n "$CLUSTER" --query provisioningState -o tsv)"

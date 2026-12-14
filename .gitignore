@@ -10,4 +10,10 @@ __pycache__/
 *.pem
 trust.pem
 receipt.json
+tampered.json
+audit/
 kubeconfig*
+
+# Recordings are large and this repo is public.
+recordings/*
+!recordings/README.md

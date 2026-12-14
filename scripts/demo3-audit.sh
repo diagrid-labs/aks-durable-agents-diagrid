@@ -16,7 +16,17 @@ OUT_DIR="${OUT_DIR:-./audit}"
 WORKFLOW_ID="${1:-}"
 if [[ -z "$WORKFLOW_ID" ]]; then
   WORKFLOW_ID=$(diagrid workflow list --id "$AGENT" --project "$PROJECT" -o json |
-    python -c 'import json,sys; items=json.load(sys.stdin); items=items if isinstance(items,list) else items.get("items",[]); print(next(w["workflowId"] for w in items if w.get("status","").lower()=="completed"))')
+    python -c '
+import json, sys
+items = json.load(sys.stdin)
+items = items if isinstance(items, list) else items.get("items", [])
+done = [w for w in items if w.get("status", "").lower() == "completed"]
+if not done:
+    sys.exit("No completed run for this agent yet. Run a ticket through it first.")
+# Most recent, not merely the first the API returned.
+done.sort(key=lambda w: w.get("endAt") or w.get("startAt") or "", reverse=True)
+print(done[0]["workflowId"])
+')
 fi
 
 mkdir -p "$OUT_DIR"

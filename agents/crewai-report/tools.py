@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import time
 
-# Demo 1 drains a node while read_background is in flight, so the default is
+# Demo 1 kills a pod while a slow tool is in flight, so the default is
 # long enough to do that by hand. Kept as a knob for the same reason as the
 # ticket agent's: a demo that fans out cannot afford ten seconds a step.
 SLOW_TOOL_SECONDS = float(os.environ.get("SLOW_TOOL_SECONDS", "10"))

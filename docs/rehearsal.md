@@ -42,9 +42,27 @@ Bring the cluster to a known state. Demo 2 leaves agents scaled up and demo 1
 expects one pod.
 
 ```bash
+# Pause the ScaledObjects FIRST. With minReplicaCount: 1 the agent deployment
+# is under an HPA whose default scale-down window is five minutes, so a bare
+# `kubectl scale` is reverted within a poll and the reset you think you ran
+# did not run.
+kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
+  autoscaling.keda.sh/paused-replicas=1 --overwrite
 kubectl scale deploy ticket-agent -n agents --replicas=1
-kubectl delete pod -n agents -l app=ticket-consumer --ignore-not-found
-python scripts/send-tickets.py 0   # confirm the queue is empty
+kubectl scale deploy ticket-consumer -n agents --replicas=0
+
+# Confirm the queue is actually empty — `send-tickets.py 0` would print
+# "Sent 0 tickets" without looking, and leftovers from a rehearsal would
+# have consumers running before demo 2 starts.
+az servicebus queue show -g rg-reactor-agents-demo --namespace-name sb-reactor-agents \
+  -n tickets --query "countDetails" -o json
+```
+
+Unpause before demo 2, or nothing will scale:
+
+```bash
+kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
+  autoscaling.keda.sh/paused-replicas- --overwrite
 ```
 
 Warm the path: run one ticket through so the first demo is not also the first
@@ -61,7 +79,10 @@ curl -X POST http://127.0.0.1:5001/agent/run -H "Content-Type: application/json"
 Three terminals, large font, nothing else visible. No Claude Code, no editor,
 no notifications.
 
-1. **Logs** — `kubectl logs -n agents -l app=ticket-agent -f`
+1. **Logs** — `kubectl logs -n agents -l app=ticket-agent -f --max-log-requests=20`
+   The flag is not optional: `kubectl logs -l` follows at most five streams by
+   default and demo 2 takes this deployment to eight or more pods, so without
+   it the pane dies mid-demo with a concurrency error.
 2. **Commands** — where you type
 3. **Pods** — `kubectl get pods -n agents -w`
 
@@ -104,6 +125,8 @@ attempt, play the recording and keep talking.
 ## After the session
 
 ```bash
+kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
+  autoscaling.keda.sh/paused-replicas=1 --overwrite
 kubectl scale deploy ticket-agent -n agents --replicas=1
 az aks stop -g rg-reactor-agents-demo -n aks-reactor-agents
 ```

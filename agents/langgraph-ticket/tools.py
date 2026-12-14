@@ -14,14 +14,18 @@ from __future__ import annotations
 import os
 import time
 
-# How long check_refund_policy takes. The default gives a presenter room to
-# delete a pod while the tool is in flight, which is demo 1. Demo 2 runs 500
-# tickets through the same agent and sets this low, because there the point is
-# the pod count, not the window.
+# How long check_refund_policy takes. Ten seconds gives a presenter room to
+# delete a pod while the tool is in flight, which is demo 1, and it is also
+# what paces demo 2: sixty tickets at this speed takes the two minutes that
+# segment needs. Both manifests set it to 10; a test pins the default, because
+# exporting SLOW_TOOL_SECONDS=0 would otherwise leave the suite green and the
+# demo window gone.
 SLOW_TOOL_SECONDS = float(os.environ.get("SLOW_TOOL_SECONDS", "10"))
 
-# The fixture the whole demo is built on. The system prompt lists these keys,
-# so the prompt can never name a ticket the tools do not know.
+# The fixture the whole demo is built on. Every answer below is derived from
+# it rather than generated, so a step replayed from workflow history and a
+# fresh one agree -- which is what demo 1 rests on, and what makes a ticket
+# redelivered in demo 2 reach the same draft the second time.
 TICKETS: dict[str, dict[str, str]] = {
     "T-1041": {
         "subject": "Order arrived damaged",
