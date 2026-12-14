@@ -37,41 +37,20 @@ tampered with.
 
 ## Build it
 
-Three scripts, in order. They are idempotent; re-running skips what exists.
+Setting up the cluster, Diagrid and the Azure services is its own page:
+**[INFRA.md](INFRA.md)**. It covers the prerequisites, what everything costs
+and how to stop it, the three setup scripts, the five secrets, and the two
+subscription-level constraints that will stop you if yours differs from ours.
 
-```bash
-./scripts/01-cluster.sh    # AKS, ACR, Azure OpenAI, Service Bus
-./scripts/02-region.sh     # install Diagrid into the cluster
-./scripts/03-project.sh    # the project, with history signing, and both agents
-```
+About forty minutes end to end, most of it waiting.
 
-Then build and deploy the agents:
+## Run a demo
 
-```bash
-az acr build -r acrreactoragents -t ticket-agent:v2 agents/langgraph-ticket
-az acr build -r acrreactoragents -t report-crew:v5 agents/crewai-report
-az acr build -r acrreactoragents -t ticket-consumer:v3 consumer
-kubectl apply -f k8s/
-```
-
-The manifests expect three secrets in the `agents` namespace. Create them with
-the values read at the moment they are needed, never written to a file:
-
-```bash
-kubectl create secret generic azure-openai -n agents \
-  --from-literal=endpoint="https://aoai-reactor-agents.cognitiveservices.azure.com/" \
-  --from-literal=key="$(az cognitiveservices account keys list -n aoai-reactor-agents -g rg-reactor-agents-demo --query key1 -o tsv)"
-
-kubectl create secret generic ticket-agent-connection -n agents \
-  --from-literal=token="$(diagrid agent get ticket-agent --project reactor-demos -o json | python -c 'import json,sys; print(json.load(sys.stdin)["status"]["appIds"][0]["status"]["apiToken"])')"
-
-kubectl create secret generic servicebus-keda -n agents \
-  --from-literal=connection="$(az servicebus queue authorization-rule keys list -g rg-reactor-agents-demo --namespace-name sb-reactor-agents --queue-name tickets -n keda-manage --query primaryConnectionString -o tsv)"
-```
-
-Do the same for `report-crew-connection`, and for `servicebus-tickets` — but
-that one takes the **`listen-send`** rule, not `keda-manage`. The app listens
-and sends; only KEDA needs Manage claims, and only to read the queue's length.
+Once [INFRA.md](INFRA.md) is done and the smoke test passes, start with
+[docs/rehearsal.md](docs/rehearsal.md) — the run sheet, the terminal layout
+and the pre-flight. Each demo then has its own page, linked in the table
+above: what to say, what to run, what the audience sees, the likely questions
+and what to do if it fails live.
 
 ## Things worth knowing before you copy this
 
