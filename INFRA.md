@@ -65,6 +65,32 @@ Every name is an environment variable in the scripts, so
 `k8s/*.yaml` too — the manifests name the registry and the project's
 namespace directly.
 
+## The order, and why it is that order
+
+```mermaid
+flowchart TD
+    s1["01-cluster.sh<br/>AKS, ACR, Azure OpenAI, Service Bus"]
+    s2["02-region.sh<br/>Diagrid data plane into the cluster"]
+    s3["03-project.sh<br/>project with history signing<br/>both agents registered"]
+    sec["The five secrets<br/>in the agents namespace"]
+    img["az acr build<br/>three images, one tag"]
+    dep["kubectl apply, then kubectl set image"]
+
+    s1 --> s2
+    s2 --> s3
+    s3 --> sec
+    sec --> dep
+    s1 --> img
+    img --> dep
+    s3 -. "agent connection tokens" .-> sec
+    s1 -. "Azure OpenAI and Service Bus keys" .-> sec
+```
+
+The dotted arrows are the reason the order is not negotiable: three of the
+five secrets are read out of what the earlier steps created, and the
+deployments mount all five. Apply the manifests first and the pods sit in
+`CreateContainerConfigError` until you catch up.
+
 ## Step 1: the Azure side
 
 ```bash

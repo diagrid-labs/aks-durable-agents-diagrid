@@ -9,6 +9,30 @@ Dapr control plane, the sidecars, the gateway and the PostgreSQL holding
 workflow state — runs on your nodes. Diagrid operates only the control plane
 the in-cluster agent dials out to. `kubectl get pods -A` shows the lot.
 
+```mermaid
+flowchart LR
+    subgraph yours["Your AKS cluster"]
+        apps["Agent pods<br/>LangGraph ticket agent<br/>CrewAI report crew"]
+        sidecars["Dapr sidecars<br/>one per agent"]
+        dapr["Dapr control plane<br/>operator, placement, scheduler"]
+        store[("PostgreSQL<br/>workflow history")]
+        bus[("Kafka")]
+        cra["Diagrid agent"]
+    end
+    ctl["Diagrid control plane<br/>operated by Diagrid"]
+
+    apps -->|"connects out to"| sidecars
+    sidecars --> dapr
+    dapr --> store
+    dapr --> bus
+    cra -.->|"mTLS, outbound only"| ctl
+```
+
+Note which way the arrows point. The app connects **out** to its sidecar, and
+the Diagrid agent dials **out** to the control plane. Nothing reaches into
+your cluster, and the workflow history never leaves it — which is what makes
+demo 3's signatures worth anything.
+
 | # | Demo | What you see | Walkthrough |
 |---|------|------------------------|--------|
 | 1 | Kill and drain | A ticket is half-answered, the pod is deleted, another pod finishes the ticket without redoing the work | [docs/demo-1-kill-and-drain.md](docs/demo-1-kill-and-drain.md) |
