@@ -104,6 +104,12 @@ browser is the thing that fails, you lose nothing.
 Demo 1 produces the run demo 3 reads. Write its workflow id somewhere you can
 paste from.
 
+Two things about demo 1 that are easy to get wrong under pressure: kill the
+pod as the `(slow)` line appears, not at the end of the ten seconds — the pod
+gets five more seconds after SIGTERM and will finish the ticket if you leave
+it little enough to do — and restart the port-forward afterwards, because it
+dies with the pod it was bound to.
+
 ## When something breaks
 
 **The rule: do not debug it live.** Each demo has a fallback that costs about

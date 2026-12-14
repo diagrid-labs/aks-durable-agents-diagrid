@@ -49,7 +49,7 @@ summary.
 `audit/trust.pem` and the script confirms the path:
 
 ```
-wrote audit/trust.pem
+wrote ./audit/trust.pem
 ```
 
 It holds two certificates — the agent's issuer chain, which step 5 shows.
@@ -60,11 +60,23 @@ trust in us.
 with nothing contacted:
 
 ```
-Archive verified, events: 45, signatures: 15
+Archive verified
+  instance:   graph-demo-1-...
+  app ID:     ticket-agent
+  events:     45
+  signatures: 15
+  identity:   verified
 ```
 
 Exit code 0. Say what just happened: that command would have worked with the
 network unplugged and the Diagrid account deleted.
+
+**Watch that last line.** `identity: verified` only appears because the script
+passes `-a ticket-agent --namespace prj-14713606`. Without them the signatures
+are still checked, but the output reads `identity: not checked` — the archive
+is proved intact without proving *who* signed it, which is a weaker claim than
+this demo makes out loud. If anyone asks how you know it was this agent, that
+flag pair is the answer.
 
 **Who signed it.** A short-lived SPIFFE certificate naming the project
 namespace and the agent, issued by the Dapr sentry running in this cluster:

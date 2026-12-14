@@ -73,8 +73,12 @@ going to leave it alone.
 
 ## The kill
 
-While `check_refund_policy` is running — you have ten seconds, and the line is
-on screen — delete the pod.
+**Kill it the moment the `(slow)` line appears, not at the end of the ten
+seconds.** The line prints and *then* the tool sleeps, so the whole window is
+ahead of you — and the pod gets five more seconds after SIGTERM to finish what
+it is doing. Kill it late and the dying pod completes the ticket inside that
+grace period, the replacement has nothing to pick up, and the demo looks like
+it did nothing. Kill it early and there is real work left.
 
 ```bash
 kubectl delete pod -n agents -l app=ticket-agent --grace-period=5
@@ -101,15 +105,21 @@ The watch pane shows the old pod go `Terminating` and a new one walk through
 and `1/1` is the readiness probe: the pod does not report ready until it has
 proved it can create a workflow run, so `1/1` means the whole chain is up.
 
-The new pod's log shows **one** line:
+The new pod's log shows **two** lines:
 
 ```
+TOOL check_refund_policy T-1042 (slow)
 TOOL draft_reply T-1042
 ```
 
-That is the demo. The three completed tools were replayed from history, not
-re-executed. The model was not asked again, the order was not looked up twice,
-and the customer gets one draft.
+That is the demo, and the two lines say different things. `check_refund_policy`
+was in flight when the pod died, so it is **retried** — an interrupted activity
+has no result to replay. `draft_reply` had not started yet.
+
+**The proof is what is missing.** `classify_ticket` and `look_up_order` had
+already completed, and they do not appear at all: replayed from history, not
+re-executed. The model was not asked about them again, the order was not looked
+up twice, and the customer gets one draft.
 
 Confirm it finished, in whichever surface you prefer:
 
@@ -128,7 +138,8 @@ Confirm it finished, in whichever surface you prefer:
 ## If someone asks
 
 **"Did it just start over?"** No — and the log is the evidence. A restart that
-redid the work would print four tool lines on the new pod. It printed one.
+redid the work would print four tool lines on the new pod. It printed two, and
+the two it skipped are the two that had already finished.
 
 **"What if the tool had side effects?"** Within a run, a completed activity is
 never re-run; an activity interrupted mid-flight is retried, so tools have to
@@ -159,5 +170,11 @@ Demo 3 takes it as its argument.
   200 only once a run can be created; wait for `1/1`.
 - **The run fails rather than resuming:** check the sidecar is up
   (`kubectl get pods -n prj-14713606`) before blaming the agent.
-- **You killed it too late** and all four tools ran: start another ticket.
-  T-1041 and T-1043 behave the same way.
+- **The replacement logs nothing at all:** you killed it too late. The pod
+  has five seconds after SIGTERM, and if less than that was left it finished
+  the ticket on its way out. The run still shows `completed`, which is correct
+  but proves nothing on screen. Start another ticket and kill it as the
+  `(slow)` line appears. T-1041 and T-1043 behave the same way.
+- **The port-forward dies when you kill the pod.** It is bound to the pod, not
+  the Service. Restart it before running another ticket, or the next curl hangs
+  against a closed tunnel.

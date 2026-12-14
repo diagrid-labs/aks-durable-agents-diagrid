@@ -12,6 +12,8 @@ set -euo pipefail
 PROJECT="${PROJECT:-reactor-demos}"
 AGENT="${AGENT:-ticket-agent}"
 OUT_DIR="${OUT_DIR:-./audit}"
+# The project namespace in the cluster; the sidecars live here too.
+NAMESPACE="${NAMESPACE:-prj-14713606}"
 
 WORKFLOW_ID="${1:-}"
 if [[ -z "$WORKFLOW_ID" ]]; then
@@ -56,7 +58,11 @@ echo "wrote $OUT_DIR/trust.pem"
 
 echo
 echo "--- 4. Verify offline ---"
-diagrid workflow archive verify "$OUT_DIR/receipt.json" --trust-anchor "$OUT_DIR/trust.pem"
+# -a and --namespace are what make this assert WHO signed it. Without them the
+# signatures are checked but the output says "identity: not checked", which is
+# a weaker claim than the one this demo makes out loud.
+diagrid workflow archive verify "$OUT_DIR/receipt.json" --trust-anchor "$OUT_DIR/trust.pem" \
+  -a "$AGENT" --namespace "$NAMESPACE"
 
 echo
 echo "--- 5. Who signed it ---"
