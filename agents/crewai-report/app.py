@@ -1,6 +1,6 @@
 """The report crew: a durable CrewAI agent on Diagrid.
 
-CrewAI drives its own loop, so there is no graph here — the agent is its role,
+CrewAI drives its own loop, so there is no graph here â€” the agent is its role,
 its goal, its backstory and its tools. DaprWorkflowAgentRunner turns that loop
 into a workflow with two activities: one model turn per call_llm_activity, one
 tool call per execute_tool_activity. The grain is one checkpoint per tool call
@@ -9,7 +9,7 @@ however the model batches them.
 Azure OpenAI is configured through litellm's own environment variables rather
 than through LLM() arguments on purpose. call_llm_activity rebuilds the model
 call inside the activity from the model name, the messages and the tool
-definitions — arguments passed to the constructor here do not survive that
+definitions â€” arguments passed to the constructor here do not survive that
 rebuild, but the environment does, because the activity runs in this process.
 """
 
@@ -56,7 +56,15 @@ agent = Agent(
         "build each step on the last one's answer."
     ),
     tools=[as_tool(function) for function in TOOLS],
-    llm=LLM(model=MODEL, temperature=0),
+    # provider="litellm" on purpose. Left alone, CrewAI routes an "azure/"
+    # model to its own native Azure provider, which is a separate install and
+    # a different service: it fails at import with "Azure AI Inference native
+    # provider not available". is_litellm=True does NOT prevent that, and nor
+    # does a deployment name that is not a known model id - both were tried.
+    # Naming the provider is what makes the route fall through to litellm,
+    # which is also what call_llm_activity uses once the run is durable, so
+    # there is one model path rather than two.
+    llm=LLM(model=MODEL, temperature=0, provider="litellm"),
     verbose=True,
 )
 

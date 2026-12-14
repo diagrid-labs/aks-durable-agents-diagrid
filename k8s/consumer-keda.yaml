@@ -1,0 +1,114 @@
+# Demo 2: the queue fills, KEDA adds pods, the queue drains.
+#
+# Two ScaledObjects on one trigger, because the work takes two kinds of pod.
+# A consumer replica is one ticket in flight — it holds the Service Bus lock
+# until its run finishes — and an agent replica is the worker capacity those
+# runs execute on. Scaling only one of them moves the pod count without
+# moving the throughput, which is a demo that looks right and is not.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ticket-consumer
+  namespace: agents
+  annotations:
+    # Set for the workload-identity path, which is what this should use: the
+    # federated credential for this service account exists. It is not active,
+    # because the Service Bus role assignment it needs was refused on this
+    # subscription. See consumer/main.py.
+    azure.workload.identity/client-id: bc2dfc67-1d43-4e57-9e48-634d5868ed69
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticket-consumer
+  namespace: agents
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: ticket-consumer }
+  template:
+    metadata:
+      labels: { app: ticket-consumer }
+    spec:
+      serviceAccountName: ticket-consumer
+      # The lock is five minutes and a run is seconds: a consumer killed
+      # mid-ticket loses its lock and the message comes back. Nothing is lost,
+      # so there is no reason to linger.
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: consumer
+          image: acrreactoragents.azurecr.io/ticket-consumer:v1
+          env:
+            - name: SB_QUEUE
+              value: tickets
+            - name: SB_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef: { name: servicebus-tickets, key: connection }
+            - name: AGENT_URL
+              value: http://ticket-agent.agents.svc.cluster.local/agent/run
+            - name: SB_MAX_DELIVERY_COUNT
+              value: "10"
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: servicebus-tickets
+  namespace: agents
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: servicebus-tickets
+      key: connection
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ticket-consumer
+  namespace: agents
+spec:
+  scaleTargetRef:
+    name: ticket-consumer
+  minReplicaCount: 0
+  # Twenty small pods fit the three-node pool with room to spare. Raise this
+  # only with the node count: regional vCPU quota caps this subscription at
+  # about sixteen nodes, so the pool, not the model's tokens, is the ceiling.
+  maxReplicaCount: 20
+  pollingInterval: 5
+  # Short, because the demo is five minutes long and the default five-minute
+  # cooldown would scale back down after the audience had gone.
+  cooldownPeriod: 30
+  triggers:
+    - type: azure-servicebus
+      metadata:
+        queueName: tickets
+        # One replica per two queued tickets: enough to make the pod count
+        # climb visibly without asking for twenty pods on the first poll.
+        messageCount: "2"
+      authenticationRef:
+        name: servicebus-tickets
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ticket-agent
+  namespace: agents
+spec:
+  scaleTargetRef:
+    name: ticket-agent
+  # Never zero: demo 1 and demo 3 use this deployment between queue runs, and
+  # a cold start would put the first ticket of demo 2 behind an image pull.
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  pollingInterval: 5
+  cooldownPeriod: 30
+  triggers:
+    - type: azure-servicebus
+      metadata:
+        queueName: tickets
+        messageCount: "4"
+      authenticationRef:
+        name: servicebus-tickets

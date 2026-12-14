@@ -3,7 +3,7 @@
 # The agent connects OUT to its Diagrid sidecar, which the region runs as its
 # own deployment in the project namespace. Nothing calls into this pod to do
 # workflow work: the worker streams it over that outbound connection. That is
-# why killing this pod is safe to do on stage — there is no inbound traffic to
+# why killing this pod is safe to do on stage â€” there is no inbound traffic to
 # strand, and the replacement picks the run up from workflow history.
 apiVersion: v1
 kind: Namespace
@@ -51,7 +51,7 @@ spec:
               value: ticket-agent-dapr.prj-14713606.svc.cluster.local:50001
             # Set it too, or the package spends eight failed health checks on
             # 127.0.0.1:3500 before giving up with "Dapr sidecar not
-            # responding" � harmless, but it is red text on a demo screen and
+            # responding" — harmless, but it is red text on a demo screen and
             # it says the opposite of what the demo is claiming.
             - name: DAPR_HTTP_ENDPOINT
               value: http://ticket-agent-dapr.prj-14713606.svc.cluster.local:80
@@ -69,7 +69,7 @@ spec:
             - name: SLOW_TOOL_SECONDS
               value: "10"
           # Readiness means "the workflow backend accepts runs", not "the port
-          # is open" — see readiness.py. A pod that lies here gets real traffic.
+          # is open" â€” see readiness.py. A pod that lies here gets real traffic.
           readinessProbe:
             httpGet: { path: /healthz/ready, port: readiness }
             periodSeconds: 3

@@ -12,8 +12,15 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY *.py ./
 
+# CrewAI writes memory and telemetry state under $HOME on import. Without a
+# writable one the container dies on startup with
+# PermissionError: '/.local' — before any of the agent's own code runs.
+RUN mkdir -p /home/app/.local && chown -R 1000:1000 /home/app
+
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/app \
+    CREWAI_STORAGE_DIR=/home/app/.crewai
 # Unbuffered because the demo reads these logs live: Python buffers stdout
 # when it is a pipe, and kubectl logs is a pipe. Without this the tool lines
 # arrive in a burst after the run, which is the wrong story entirely.
