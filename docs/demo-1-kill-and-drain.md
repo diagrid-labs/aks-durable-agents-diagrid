@@ -20,6 +20,15 @@ The Azure portal is not involved in this demo — no queue, no Service Bus.
 
 ## Before you start
 
+This demo deletes a pod. Confirm which cluster that will happen on:
+
+```bash
+kubectl config current-context     # aks-reactor-agents
+```
+
+If it says anything else, `kubectl config use-context aks-reactor-agents`
+before going further. Then:
+
 ```bash
 kubectl get pods -n agents
 kubectl get pods -n prj-14713606

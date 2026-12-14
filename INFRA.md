@@ -137,13 +137,57 @@ az aks show -g rg-reactor-agents-demo -n aks-reactor-agents --query provisioning
 az cognitiveservices account deployment list -n aoai-reactor-agents -g rg-reactor-agents-demo -o table
 ```
 
+Both of these go through `az`, not `kubectl` — at this point you have a
+cluster but no credentials for it, so `kubectl` is still pointing wherever it
+pointed before.
+
+### Point kubectl at the cluster
+
+`02-region.sh` does this for you, but do it now so the checks in the rest of
+this page work, and so you know the command:
+
+```bash
+az aks get-credentials -g rg-reactor-agents-demo -n aks-reactor-agents --overwrite-existing
+```
+
+That writes the cluster into `~/.kube/config` **and makes it the current
+context**. `--overwrite-existing` replaces an entry of the same name rather
+than erroring, which is what you want when you have recreated the cluster.
+
+Check it landed, and that you are on it:
+
+```bash
+kubectl config current-context     # aks-reactor-agents
+kubectl get nodes                  # 3 nodes, Ready
+```
+
+**This matters more than it looks.** Every `kubectl` command in this repo —
+including `kubectl apply -f k8s/` and the `kubectl delete pod` that demo 1 is
+built on — runs against whatever context is current. A developer machine
+typically has several:
+
+```
+$ kubectl config get-contexts
+CURRENT   NAME                 CLUSTER
+*         aks-reactor-agents   aks-reactor-agents
+          kind-kind            kind-kind
+          minikube             minikube
+```
+
+If you have been working elsewhere, switch back before you run anything:
+
+```bash
+kubectl config use-context aks-reactor-agents
+```
+
 ## Step 2: Diagrid into the cluster
 
 ```bash
 ./scripts/02-region.sh
 ```
 
-This fetches your kubeconfig and runs `diagrid region deploy`, which installs
+This re-runs `az aks get-credentials` (harmless if you already did) and then
+`diagrid region deploy`, which installs
 the Diagrid data plane into the cluster: the Diagrid agent, a Dapr control
 plane, the sidecars, a gateway with a managed domain and TLS, and self-hosted
 PostgreSQL and Kafka. It takes a few minutes and prints a LoadBalancer address

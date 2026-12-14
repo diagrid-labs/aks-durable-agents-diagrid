@@ -21,6 +21,7 @@ isolation, the whole sequence in order. Most of what goes wrong goes wrong
 once, and finding it the day before costs you nothing.
 
 ```bash
+kubectl config current-context                            # aks-reactor-agents
 kubectl get pods -A | grep -E "cra-agent|dapr|postgres"   # the data plane is up
 cd agents/langgraph-ticket && uv run pytest tests/ -q     # 15 passed
 cd ../crewai-report && uv run pytest tests/ -q            # 15 passed
@@ -36,6 +37,15 @@ diagrid project get reactor-demos -o json | grep -i signing   # true
 ```
 
 ## Half an hour before
+
+**Check the context first.** Everything below, and demo 1's `kubectl delete
+pod`, runs against whatever context is current — and a laptop that has touched
+another cluster today is pointing at it:
+
+```bash
+kubectl config current-context     # must say aks-reactor-agents
+kubectl config use-context aks-reactor-agents   # if it does not
+```
 
 Bring the cluster to a known state. Demo 2 leaves the agents scaled up; demo 1
 expects one pod.
