@@ -22,15 +22,15 @@ from __future__ import annotations
 import os
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from dapr.ext.workflow import DaprWorkflowClient
 from diagrid.agent.langgraph import DaprWorkflowGraphRunner
 from langchain_openai import AzureChatOpenAI
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from readiness import Readiness
+from readiness import Readiness, serve_readiness
 from tools import TOOLS
 
 AGENT_NAME = os.environ.get("AGENT_NAME", "ticket-agent")
@@ -69,8 +69,14 @@ def build_model() -> AzureChatOpenAI:
     )
 
 
-def build_graph() -> StateGraph:
-    """A ReAct loop: the model picks a tool, the tools run, round again."""
+def build_graph() -> CompiledStateGraph:
+    """A ReAct loop: the model picks a tool, the tools run, round again.
+
+    Returns the COMPILED graph. Handing the runner an uncompiled StateGraph is
+    accepted without complaint and then runs exactly one superstep: the model
+    asks for a tool, nothing executes it, and the workflow reports
+    completed with steps: 1. It looks like a successful run and is not one.
+    """
     model = build_model().bind_tools(TOOLS)
 
     def officer(state: MessagesState) -> dict:
@@ -85,30 +91,7 @@ def build_graph() -> StateGraph:
     graph.add_edge(START, "officer")
     graph.add_conditional_edges("officer", tools_condition, {"tools": "tools", END: END})
     graph.add_edge("tools", "officer")
-    return graph
-
-
-def serve_readiness(readiness: Readiness, port: int) -> None:
-    """Answer GET /healthz/ready on its own port, forever."""
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802 - the stdlib's name
-            if self.path.rstrip("/") != "/healthz/ready":
-                self.send_error(404)
-                return
-            code = readiness.status_code
-            body = b"ready\n" if code == 200 else b"waiting for the workflow backend\n"
-            self.send_response(code)
-            self.send_header("Content-Type", "text/plain")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args) -> None:
-            """Silence it: kubelet probes every few seconds and the demo
-            audience reads this log."""
-
-    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    return graph.compile()
 
 
 def main() -> None:

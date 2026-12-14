@@ -110,3 +110,32 @@ class Readiness:
                 "it will show up in the workflow list.",
                 flush=True,
             )
+
+
+def serve_readiness(readiness: Readiness, port: int) -> None:
+    """Answer GET /healthz/ready on its own port, forever.
+
+    Its own port because the Diagrid runner builds its FastAPI app inside
+    serve() and never exposes it, so adding a route there would mean reaching
+    into package internals that a version bump can move.
+    """
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 - the stdlib's name
+            if self.path.rstrip("/") != "/healthz/ready":
+                self.send_error(404)
+                return
+            code = readiness.status_code
+            body = b"ready\n" if code == 200 else b"waiting for the workflow backend\n"
+            self.send_response(code)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args) -> None:
+            """Silence it: kubelet probes every few seconds and the demo
+            audience reads this log."""
+
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
