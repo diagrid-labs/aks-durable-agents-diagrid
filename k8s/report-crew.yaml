@@ -28,7 +28,7 @@ spec:
       terminationGracePeriodSeconds: 5
       containers:
         - name: agent
-          image: acrreactoragents.azurecr.io/report-crew:v5
+          image: acrreactoragents.azurecr.io/report-crew:v6
           ports:
             - { name: http, containerPort: 5002 }
             - { name: readiness, containerPort: 8081 }

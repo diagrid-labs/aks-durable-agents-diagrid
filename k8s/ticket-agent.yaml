@@ -37,7 +37,7 @@ spec:
       terminationGracePeriodSeconds: 5
       containers:
         - name: agent
-          image: acrreactoragents.azurecr.io/ticket-agent:v2
+          image: acrreactoragents.azurecr.io/ticket-agent:v3
           ports:
             - { name: http, containerPort: 5001 }
             - { name: readiness, containerPort: 8081 }

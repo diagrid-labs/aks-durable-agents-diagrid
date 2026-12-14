@@ -39,7 +39,7 @@ spec:
       terminationGracePeriodSeconds: 10
       containers:
         - name: consumer
-          image: acrreactoragents.azurecr.io/ticket-consumer:v3
+          image: acrreactoragents.azurecr.io/ticket-consumer:v4
           env:
             - name: SB_QUEUE
               value: tickets
