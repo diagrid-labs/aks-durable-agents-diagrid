@@ -9,6 +9,38 @@ Diagrid region to come up.
 
 ## Before you start
 
+### On Windows, read this first
+
+The commands in this repo are written for bash. Most of them are single-line
+calls to `az`, `kubectl` and `diagrid`, which behave the same in PowerShell;
+where a command needs a different form, the PowerShell version is shown
+beside it. Four things differ, and all four have bitten this setup:
+
+- **`curl` is an alias for `Invoke-WebRequest`.** It does not take `-d` or
+  `-X` the way you expect, and escaping JSON through `curl.exe` fails on the
+  quoting. Use `Invoke-RestMethod`, shown wherever the docs post a ticket.
+- **The `.sh` scripts need Git Bash, not `bash`.** On a machine with WSL,
+  `bash` on PATH is `C:\Windows\system32\bash.exe`, which runs inside WSL
+  where your `az`, `kubectl` and `diagrid` are not installed. Run them from a
+  Git Bash prompt, or explicitly:
+
+  ```powershell
+  & "C:\Program Files\Git\bin\bash.exe" scripts/01-cluster.sh
+  ```
+
+- **The `diagrid` CLI needs `$env:HOME`.** PowerShell does not set it, and
+  without it the CLI cannot find its credentials and fails with
+  `missing organization id` even though you are logged in:
+
+  ```powershell
+  $env:HOME = $env:USERPROFILE
+  ```
+
+  Put that in your profile, or run it once per session before any `diagrid`
+  command. It is not needed in Git Bash, which sets `HOME` itself.
+- **Line continuation is a backtick,** not a backslash. The bash blocks below
+  wrap with `\`; in PowerShell either join the line or use `` ` ``.
+
 **Tools.** All of these must be on your PATH. The versions are what this was
 built and run with, not floors — nothing here tests for a minimum:
 
@@ -274,6 +306,45 @@ kubectl create secret generic servicebus-keda -n "$NS" \
     --query primaryConnectionString -o tsv)"
 ```
 
+<details>
+<summary><b>The same five secrets in PowerShell</b></summary>
+
+Same rule: each value goes straight from `az` or `diagrid` into `kubectl`,
+and is never printed or written to a file. `$env:HOME` must be set first or
+the `diagrid` calls fail.
+
+```powershell
+$env:HOME = $env:USERPROFILE
+$NS = "agents"
+$RG = "rg-reactor-agents-demo"
+kubectl create namespace $NS --dry-run=client -o yaml | kubectl apply -f -
+
+# 1. Azure OpenAI, shared by both agents.
+kubectl create secret generic azure-openai -n $NS `
+  --from-literal=endpoint="$(az cognitiveservices account show -n aoai-reactor-agents -g $RG --query properties.endpoint -o tsv)" `
+  --from-literal=key="$(az cognitiveservices account keys list -n aoai-reactor-agents -g $RG --query key1 -o tsv)"
+
+# 2 and 3. One connection token per agent, from its Diagrid registration.
+foreach ($agent in @("ticket-agent", "report-crew")) {
+  $token = (diagrid agent get $agent --project reactor-demos -o json |
+    ConvertFrom-Json).status.appIds[0].status.apiToken
+  kubectl create secret generic "$agent-connection" -n $NS --from-literal=token=$token
+}
+
+# 4. The consumer's queue key: listen and send, nothing more.
+kubectl create secret generic servicebus-tickets -n $NS `
+  --from-literal=connection="$(az servicebus queue authorization-rule keys list -g $RG --namespace-name sb-reactor-agents --queue-name tickets -n listen-send --query primaryConnectionString -o tsv)"
+
+# 5. KEDA's own key, which needs Manage claims to read the queue's length.
+kubectl create secret generic servicebus-keda -n $NS `
+  --from-literal=connection="$(az servicebus queue authorization-rule keys list -g $RG --namespace-name sb-reactor-agents --queue-name tickets -n keda-manage --query primaryConnectionString -o tsv)"
+```
+
+`ConvertFrom-Json` replaces the `python -c` one-liner in the bash version —
+the token stays in a variable for one statement and is never echoed.
+
+</details>
+
 ### Build the images and deploy
 
 Build all three with one tag and tell the deployments to use it. Do not copy a
@@ -293,6 +364,26 @@ kubectl set image -n agents deploy/ticket-agent    agent="$REG/ticket-agent:$TAG
 kubectl set image -n agents deploy/report-crew     agent="$REG/report-crew:$TAG"
 kubectl set image -n agents deploy/ticket-consumer consumer="$REG/ticket-consumer:$TAG"
 ```
+
+<details>
+<summary><b>The same build and deploy in PowerShell</b></summary>
+
+```powershell
+$TAG = git rev-parse --short HEAD
+
+az acr build -r acrreactoragents --platform linux/amd64 -t "ticket-agent:$TAG"    agents/langgraph-ticket
+az acr build -r acrreactoragents --platform linux/amd64 -t "report-crew:$TAG"     agents/crewai-report
+az acr build -r acrreactoragents --platform linux/amd64 -t "ticket-consumer:$TAG" consumer
+
+kubectl apply -f k8s/
+
+$REG = "acrreactoragents.azurecr.io"
+kubectl set image -n agents deploy/ticket-agent    agent="$REG/ticket-agent:$TAG"
+kubectl set image -n agents deploy/report-crew     agent="$REG/report-crew:$TAG"
+kubectl set image -n agents deploy/ticket-consumer consumer="$REG/ticket-consumer:$TAG"
+```
+
+</details>
 
 **Verify:**
 
@@ -315,6 +406,17 @@ kubectl port-forward -n agents svc/ticket-agent 5001:80 &
 curl -X POST http://127.0.0.1:5001/agent/run \
   -H "Content-Type: application/json" \
   -d '{"task":"Handle ticket T-1041","session_id":"smoke"}'
+```
+
+In PowerShell, `curl` is an alias for `Invoke-WebRequest` and escaping the
+JSON through `curl.exe` does not survive argument parsing. Use
+`Invoke-RestMethod`:
+
+```powershell
+Start-Process kubectl -ArgumentList "port-forward -n agents svc/ticket-agent 5001:80"
+$body = @{ task = "Handle ticket T-1041"; session_id = "smoke" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/agent/run `
+  -ContentType application/json -Body $body -TimeoutSec 180
 ```
 
 Expect `"type":"workflow_completed"` and four `TOOL` lines in

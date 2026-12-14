@@ -68,6 +68,15 @@ curl -X POST http://127.0.0.1:5001/agent/run \
   -d '{"task":"Handle ticket T-1042","session_id":"demo-1"}'
 ```
 
+PowerShell — `curl` there is an alias for `Invoke-WebRequest` and will not do
+this:
+
+```powershell
+$body = @{ task = "Handle ticket T-1042"; session_id = "demo-1" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/agent/run `
+  -ContentType application/json -Body $body -TimeoutSec 300
+```
+
 The log prints a line per tool:
 
 ```

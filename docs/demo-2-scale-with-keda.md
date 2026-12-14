@@ -55,8 +55,7 @@ ticket-consumer   0     20    True    False    False
 ran it, unpause before sending anything:
 
 ```bash
-kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
-  autoscaling.keda.sh/paused-replicas- --overwrite
+kubectl annotate scaledobject ticket-agent ticket-consumer -n agents autoscaling.keda.sh/paused-replicas- --overwrite
 ```
 
 ## The run

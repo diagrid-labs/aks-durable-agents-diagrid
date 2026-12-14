@@ -14,6 +14,13 @@ demo 1 first or point the audit script at any completed run.
 [INFRA.md](../INFRA.md) builds the environment. Everything below assumes it is
 up and its smoke test passed.
 
+**On Windows**, read [the PowerShell notes in
+INFRA.md](../INFRA.md#on-windows-read-this-first) first. The short version:
+run `$env:HOME = $env:USERPROFILE` once per session or the `diagrid` CLI
+cannot find its credentials; use `Invoke-RestMethod`, not `curl`; run the
+`.sh` scripts from Git Bash, because `bash` on PATH is WSL; and continue
+lines with a backtick instead of `\`.
+
 ## The day before
 
 Run every demo once, end to end, on the real cluster — not the scripts in
@@ -59,23 +66,19 @@ expects one pod.
 # Note the two different values. paused-replicas pins the deployment at the
 # number you give, so pausing the consumer at 1 leaves a consumer running and
 # the queue is not quiet.
-kubectl annotate scaledobject ticket-agent -n agents \
-  autoscaling.keda.sh/paused-replicas=1 --overwrite
-kubectl annotate scaledobject ticket-consumer -n agents \
-  autoscaling.keda.sh/paused-replicas=0 --overwrite
+kubectl annotate scaledobject ticket-agent -n agents autoscaling.keda.sh/paused-replicas=1 --overwrite
+kubectl annotate scaledobject ticket-consumer -n agents autoscaling.keda.sh/paused-replicas=0 --overwrite
 
 # Confirm the queue is actually empty. `send-tickets.py 0` would print
 # "Sent 0 tickets" without looking, and messages left from an earlier run
 # would have consumers working before demo 2 starts.
-az servicebus queue show -g rg-reactor-agents-demo --namespace-name sb-reactor-agents \
-  -n tickets --query "countDetails" -o json
+az servicebus queue show -g rg-reactor-agents-demo --namespace-name sb-reactor-agents -n tickets --query countDetails -o json
 ```
 
 Unpause before demo 2, or nothing will scale:
 
 ```bash
-kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
-  autoscaling.keda.sh/paused-replicas- --overwrite
+kubectl annotate scaledobject ticket-agent ticket-consumer -n agents autoscaling.keda.sh/paused-replicas- --overwrite
 ```
 
 Warm the path, so the first demo is not also the first image pull:
@@ -84,6 +87,12 @@ Warm the path, so the first demo is not also the first image pull:
 kubectl port-forward -n agents svc/ticket-agent 5001:80 &
 curl -X POST http://127.0.0.1:5001/agent/run -H "Content-Type: application/json" \
   -d '{"task":"Handle ticket T-1041","session_id":"warmup"}'
+```
+
+```powershell
+Start-Process kubectl -ArgumentList "port-forward -n agents svc/ticket-agent 5001:80"
+$body = @{ task = "Handle ticket T-1041"; session_id = "warmup" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5001/agent/run -ContentType application/json -Body $body -TimeoutSec 300
 ```
 
 ## Screen layout
@@ -155,10 +164,8 @@ attempt, play the recording and keep talking.
 ## When you are done
 
 ```bash
-kubectl annotate scaledobject ticket-agent -n agents \
-  autoscaling.keda.sh/paused-replicas=1 --overwrite
-kubectl annotate scaledobject ticket-consumer -n agents \
-  autoscaling.keda.sh/paused-replicas=0 --overwrite
+kubectl annotate scaledobject ticket-agent -n agents autoscaling.keda.sh/paused-replicas=1 --overwrite
+kubectl annotate scaledobject ticket-consumer -n agents autoscaling.keda.sh/paused-replicas=0 --overwrite
 az aks stop -g rg-reactor-agents-demo -n aks-reactor-agents
 ```
 
