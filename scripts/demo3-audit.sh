@@ -69,8 +69,16 @@ echo "--- 5. Who signed it ---"
 # The SPIFFE ID names the project namespace and the agent, and the issuer is
 # the Dapr sentry running in this cluster. The certificate is short-lived:
 # it was valid for the run, not for the laptop showing it.
+# The full SPIFFE ID embeds the Diagrid org prefix, the region and a tenant
+# GUID, none of which the demo needs and all of which is readable in a
+# recording. Truncate the host part and keep the tail, which is the part that
+# makes the point: this run was signed by THIS agent in THIS namespace.
+# Set DEMO_FULL_SPIFFE=1 if you ever need the whole thing for support.
 diagrid workflow archive print-certs "$OUT_DIR/receipt.json" |
-  grep -iE "spiffe|issuer|not after" | head -4
+  grep -iE "spiffe|issuer|not after" | head -4 |
+  if [ "${DEMO_FULL_SPIFFE:-0}" = "1" ]; then cat; else
+    sed -E 's|spiffe://[^/[:space:]]*\.private\.diagrid\.io/|spiffe://.../|g'
+  fi
 
 echo
 echo "Next: ./scripts/demo3-tamper.sh $OUT_DIR"

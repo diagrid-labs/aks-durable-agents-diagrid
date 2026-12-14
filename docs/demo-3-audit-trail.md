@@ -82,12 +82,21 @@ flag pair is the answer.
 namespace and the agent, issued by the Dapr sentry running in this cluster:
 
 ```
-spiffe://.../ns/prj-14713606/ticket-agent
-issuer: .../ns/root-dapr-system/dapr-sentry
-not after: <one day later>
+  SPIFFE ID: spiffe://.../ns/prj-14713606/ticket-agent
+    issuer:               O=spiffe://prj-root.trust.diagrid.io/ns/root-dapr-system/dapr-sentry
+    not after:            2026-12-15T14:44:21Z
+    URI SANs:             spiffe://.../ns/prj-14713606/ticket-agent
 ```
 
-That certificate was valid for the run, not for the laptop showing it.
+Read the identity right to left: `ticket-agent`, in namespace
+`prj-14713606`, signed by the Dapr sentry in `root-dapr-system` — all of it
+inside this cluster. The certificate expired about a day after the run, so it
+was valid for the work, not for the laptop showing it.
+
+The `spiffe://...` host is truncated by the script on purpose: in full it
+carries the Diagrid org prefix and a tenant GUID, which are readable in a
+recording and add nothing to the point. `DEMO_FULL_SPIFFE=1` prints the whole
+thing if you ever need it.
 
 ## Then break it
 
