@@ -61,12 +61,16 @@ az cognitiveservices account deployment show -n "$AOAI" -g "$RG" \
 echo "==> Service Bus $SB_NAMESPACE queue $SB_QUEUE"
 az servicebus namespace show -g "$RG" -n "$SB_NAMESPACE" -o none 2>/dev/null ||
   az servicebus namespace create -g "$RG" -n "$SB_NAMESPACE" -l "$LOCATION" --sku Standard -o none
-# The lock has to outlast a full agent run, because the consumer settles a
-# message only when its run finishes — that is what keeps the queue depth
-# equal to the real backlog, which is what KEDA scales on. PT5M is the max.
+# One minute, not five. The consumer settles a message only when its run
+# finishes, so the lock must outlast a run — but it is also how long the
+# backlog stays invisible after a consumer dies holding it. At PT5M one
+# crash-looping consumer locked all thirty tickets and the queue served
+# nothing for five minutes while still reporting every message as active.
+# The consumer renews its lock in the background instead (AutoLockRenewer),
+# which covers a slow run without that cost.
 az servicebus queue show -g "$RG" --namespace-name "$SB_NAMESPACE" -n "$SB_QUEUE" -o none 2>/dev/null ||
   az servicebus queue create -g "$RG" --namespace-name "$SB_NAMESPACE" -n "$SB_QUEUE" \
-    --max-delivery-count 10 --lock-duration PT5M -o none
+    --max-delivery-count 10 --lock-duration PT1M -o none
 
 echo
 echo "Done. Next: ./scripts/02-region.sh"

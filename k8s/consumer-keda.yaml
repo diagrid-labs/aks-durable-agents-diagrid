@@ -38,7 +38,7 @@ spec:
       terminationGracePeriodSeconds: 10
       containers:
         - name: consumer
-          image: acrreactoragents.azurecr.io/ticket-consumer:v1
+          image: acrreactoragents.azurecr.io/ticket-consumer:v3
           env:
             - name: SB_QUEUE
               value: tickets
@@ -61,7 +61,13 @@ metadata:
 spec:
   secretTargetRef:
     - parameter: connection
-      name: servicebus-tickets
+      # A separate key from the consumer's. Reading a queue's length needs
+      # Manage (or EntityRead) claims, which Listen and Send do not carry:
+      # with the app's key KEDA gets a 401 and the ScaledObject sits at
+      # "Triggers defined in ScaledObject are not working correctly" while
+      # the queue fills and nothing scales. Both rules are scoped to this one
+      # queue, so the app still cannot manage anything.
+      name: servicebus-keda
       key: connection
 ---
 apiVersion: keda.sh/v1alpha1

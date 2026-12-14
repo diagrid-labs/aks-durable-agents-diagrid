@@ -13,7 +13,7 @@ import sys
 
 import httpx
 from azure.identity import DefaultAzureCredential
-from azure.servicebus import ServiceBusClient
+from azure.servicebus import AutoLockRenewer, ServiceBusClient
 
 from consumer import AGENT_URL, QUEUE_NAME, Outcome, RateLimited, process_one
 
@@ -30,6 +30,27 @@ CONNECTION_STRING = os.environ.get("SB_CONNECTION_STRING", "")
 # Shorter than the queue's five-minute lock, so a hung call loses its lock
 # while this process still knows about it.
 AGENT_TIMEOUT_SECONDS = float(os.environ.get("AGENT_TIMEOUT_SECONDS", "240"))
+# Renew the lock in the background for up to this long, so the queue's lock
+# duration no longer has to be as long as the slowest ticket.
+MAX_LOCK_RENEWAL_SECONDS = float(os.environ.get("MAX_LOCK_RENEWAL_SECONDS", "300"))
+
+
+class Ticket:
+    """What process_one needs, read off the Service Bus message.
+
+    An adapter rather than the message itself: ServiceBusReceivedMessage
+    exposes body, message_id and delivery_count as read-only properties, so
+    assigning to them raises AttributeError at the first ticket. The unit
+    tests could not catch that — their fake message is a plain object with
+    writable attributes, which is the shape this class now guarantees.
+    """
+
+    def __init__(self, message) -> None:
+        self.body = str(message)
+        self.message_id = str(message.message_id)
+        # Service Bus counts deliveries from zero; the queue's
+        # maxDeliveryCount counts from one.
+        self.delivery_count = (message.delivery_count or 0) + 1
 
 
 def start_run(task: str, session_id: str) -> dict:
@@ -57,17 +78,24 @@ def main() -> None:
     else:
         sys.exit("FATAL: set SB_CONNECTION_STRING or SB_NAMESPACE_FQDN. The consumer has no queue to read.")
 
-    with client, client.get_queue_receiver(QUEUE_NAME, prefetch_count=0) as receiver:
+    # A short lock, renewed while the run is in flight, rather than a long one.
+    # The queue's lock duration is how long a message stays invisible after a
+    # consumer dies holding it: at five minutes, one crash-looping consumer
+    # locks the whole backlog and the queue serves nothing for five minutes
+    # while still reporting every message as active. Measured, not guessed —
+    # it happened here, and on stage it would have looked like KEDA scaling
+    # pods against a queue that never drains.
+    renewer = AutoLockRenewer(max_lock_renewal_duration=MAX_LOCK_RENEWAL_SECONDS)
+
+    with client, renewer, client.get_queue_receiver(QUEUE_NAME, prefetch_count=0) as receiver:
         while True:
             for message in receiver.receive_messages(max_message_count=1, max_wait_time=5):
-                ticket = str(message)
-                print(f"TICKET {ticket} (delivery {message.delivery_count + 1})", flush=True)
-                message.body = ticket
-                message.message_id = str(message.message_id)
-                message.delivery_count = message.delivery_count + 1
+                renewer.register(receiver, message)
+                ticket = Ticket(message)
+                print(f"TICKET {ticket.body} (delivery {ticket.delivery_count})", flush=True)
 
-                outcome = process_one(message, start_run)
-                print(f"TICKET {ticket} -> {outcome.value}", flush=True)
+                outcome = process_one(ticket, start_run)
+                print(f"TICKET {ticket.body} -> {outcome.value}", flush=True)
 
                 if outcome is Outcome.COMPLETE:
                     receiver.complete_message(message)
