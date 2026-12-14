@@ -96,6 +96,11 @@ Each of these cost an hour to find.
 - **KEDA's Service Bus scaler needs `Manage` claims** to read queue length.
   A Listen+Send key gets a 401 that surfaces only as "Triggers defined in
   ScaledObject are not working correctly".
+- **Scripts that reach Azure declare their own dependencies.**
+  `scripts/send-tickets.py` carries a PEP 723 block, so `uv run
+  scripts/send-tickets.py 60` works on a clean machine. A bare `python` fails
+  with `ModuleNotFoundError: No module named 'azure'`, which is a confusing
+  way to start a demo.
 - **A long queue lock is a trap.** At five minutes, one crash-looping consumer
   locked an entire backlog and the queue served nothing for five minutes while
   every reading said it was full: `activeMessageCount` counts locked messages,

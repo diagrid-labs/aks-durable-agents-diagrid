@@ -41,14 +41,18 @@ Bring the cluster to a known state. Demo 2 leaves the agents scaled up; demo 1
 expects one pod.
 
 ```bash
-# Pause the ScaledObjects FIRST. With minReplicaCount: 1 the agent deployment
-# is under an HPA whose default scale-down window is five minutes, so a bare
-# `kubectl scale` is reverted within a poll and the reset you think you ran
-# did not run.
-kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
+# Pause each ScaledObject AT the replica count you want. The annotation pins
+# the deployment there, so this replaces `kubectl scale` rather than preceding
+# it -- a bare `kubectl scale` is reverted within a poll, because the agent
+# deployment is under an HPA whose default scale-down window is five minutes.
+#
+# Note the two different values. paused-replicas pins the deployment at the
+# number you give, so pausing the consumer at 1 leaves a consumer running and
+# the queue is not quiet.
+kubectl annotate scaledobject ticket-agent -n agents \
   autoscaling.keda.sh/paused-replicas=1 --overwrite
-kubectl scale deploy ticket-agent -n agents --replicas=1
-kubectl scale deploy ticket-consumer -n agents --replicas=0
+kubectl annotate scaledobject ticket-consumer -n agents \
+  autoscaling.keda.sh/paused-replicas=0 --overwrite
 
 # Confirm the queue is actually empty. `send-tickets.py 0` would print
 # "Sent 0 tickets" without looking, and messages left from an earlier run
@@ -84,8 +88,18 @@ notifications.
 2. **Commands** — where you type.
 3. **Pods** — `kubectl get pods -n agents -w`
 
-In the browser, the Diagrid Console on the ticket-agent workflow list, and
-nothing else in the window.
+In the browser, two tabs and nothing else in the window:
+
+- **The Diagrid Console** — `diagrid web` opens it against the org you are
+  logged into. Navigate to the `reactor-demos` project and the `ticket-agent`
+  agent; its run list is what demos 1 and 3 refer back to.
+- **The Azure portal**, on the `tickets` queue
+  (`sb-reactor-agents` → Entities → Queues → tickets). Only demo 2 needs it,
+  but it is the one surface that is better than the terminal, so have it ready
+  rather than hunting for it mid-demo.
+
+Every Console check in the demo pages has a CLI equivalent beside it. If the
+browser is the thing that fails, you lose nothing.
 
 Demo 1 produces the run demo 3 reads. Write its workflow id somewhere you can
 paste from.
@@ -125,9 +139,10 @@ attempt, play the recording and keep talking.
 ## When you are done
 
 ```bash
-kubectl annotate scaledobject ticket-agent ticket-consumer -n agents \
+kubectl annotate scaledobject ticket-agent -n agents \
   autoscaling.keda.sh/paused-replicas=1 --overwrite
-kubectl scale deploy ticket-agent -n agents --replicas=1
+kubectl annotate scaledobject ticket-consumer -n agents \
+  autoscaling.keda.sh/paused-replicas=0 --overwrite
 az aks stop -g rg-reactor-agents-demo -n aks-reactor-agents
 ```
 

@@ -3,6 +3,17 @@
 **Runs for:** about 4 minutes
 **Claim:** You can prove what an agent did, to someone who does not trust you.
 
+## Where to look
+
+This demo lives entirely in the terminal, and that is the point: the proof has
+to stand up without a console, an account, or a network connection.
+
+| Surface | How to open it | What it tells you here |
+|---------|----------------|------------------------|
+| **The script's output** | `./scripts/demo3-audit.sh <workflow-id>` | all five steps below, in order, each one printing its own result |
+| **Diagrid Console** | `diagrid web`, then the `reactor-demos` project and the `ticket-agent` agent | the same run, and that it is signed — useful for showing the run is real before you take it offline |
+| **Nothing else** | — | no Azure portal, and after the trust anchor is downloaded, no Diagrid either |
+
 ## Before you start
 
 Use the run from demo 1 — the one that survived losing its pod. "It finished
@@ -25,12 +36,35 @@ With no id it picks the most recent completed run.
   signed:       45 of 45 events
 ```
 
-**Export it.** A signed archive, verified before it is written.
+**Export it.** A signed archive, verified as it is written:
 
-**Take the trust anchor.** The CA bundle for the project. From here on,
-nothing needs a Diagrid account, a network connection, or any trust in us.
+```
+identity: verified
+```
 
-**Verify offline.** 45 events, 15 signatures, identity verified.
+The file is around 200 KB for a run this size — it holds every event, not a
+summary.
+
+**Take the trust anchor.** The CA bundle for the project is written to
+`audit/trust.pem` and the script confirms the path:
+
+```
+wrote audit/trust.pem
+```
+
+It holds two certificates — the agent's issuer chain, which step 5 shows.
+From here on, nothing needs a Diagrid account, a network connection, or any
+trust in us.
+
+**Verify offline.** The archive is checked against the trust anchor alone,
+with nothing contacted:
+
+```
+Archive verified, events: 45, signatures: 15
+```
+
+Exit code 0. Say what just happened: that command would have worked with the
+network unplugged and the Diagrid account deleted.
 
 **Who signed it.** A short-lived SPIFFE certificate naming the project
 namespace and the agent, issued by the Dapr sentry running in this cluster:

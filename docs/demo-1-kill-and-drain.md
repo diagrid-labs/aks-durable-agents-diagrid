@@ -4,20 +4,49 @@
 **Claim:** An agent that loses its pod mid-thought does not lose its work, and
 does not redo what it already did.
 
+## Where to look
+
+Three surfaces, and every Console check has a CLI equivalent so you are never
+stuck behind a browser:
+
+| Surface | How to open it | What it tells you here |
+|---------|----------------|------------------------|
+| **The agent log** | `kubectl logs -n agents -l app=ticket-agent -f --max-log-requests=20` | one `TOOL` line per tool call. This is the evidence for the whole demo |
+| **Pods** | `kubectl get pods -n agents -w` | the killed pod leaving and its replacement arriving |
+| **Diagrid Console** | `diagrid web`, then the `reactor-demos` project and the `ticket-agent` agent | the run's step graph: every activity, its result, and the run ending `completed` |
+| **Same thing, CLI** | `diagrid workflow list --id ticket-agent --project reactor-demos` | the run and its status, without a browser |
+
+The Azure portal is not involved in this demo — no queue, no Service Bus.
+
 ## Before you start
 
 ```bash
-kubectl get pods -n agents          # ticket-agent 1/1 Running
-kubectl get pods -n prj-14713606    # the sidecars Diagrid runs for each agent
+kubectl get pods -n agents
+kubectl get pods -n prj-14713606
 ```
 
-Have a terminal following the agent's log, and the Diagrid Console open on the
-ticket-agent workflow list.
+The first lists your own pods; expect `ticket-agent` and `report-crew` at
+`1/1 Running`. The second is the namespace Diagrid created for the project,
+holding one sidecar per registered agent — the names are numeric ids, not the
+agent names:
+
+```
+sidecar-14713606-14713619-cf54b6979-hbk4c    1/1   Running
+sidecar-14713606-14713622-67b5485f6c-mjp8v   1/1   Running
+```
+
+Two pods at `1/1`, one per agent. The app connects out to its sidecar, so if
+these are missing the agent will start and then fail every run.
+
+Now open the log and the port-forward, each in its own pane:
 
 ```bash
-kubectl logs -n agents -l app=ticket-agent -f
+kubectl logs -n agents -l app=ticket-agent -f --max-log-requests=20
 kubectl port-forward -n agents svc/ticket-agent 5001:80
 ```
+
+The port-forward prints `Forwarding from 127.0.0.1:5001 -> 5001` and then
+stays silent. Leave it running.
 
 ## The run
 
@@ -37,6 +66,10 @@ TOOL classify_ticket T-1042
 TOOL look_up_order T-1042
 TOOL check_refund_policy T-1042 (slow)
 ```
+
+Left alone, the run finishes in about fifteen seconds and curl returns JSON
+containing `"type": "workflow_completed"` and the drafted reply. You are not
+going to leave it alone.
 
 ## The kill
 
@@ -63,6 +96,11 @@ kubectl get pods -n agents -w
 kubectl logs -n agents -l app=ticket-agent --tail=20
 ```
 
+The watch pane shows the old pod go `Terminating` and a new one walk through
+`Pending` → `ContainerCreating` → `Running` → `1/1`. The gap between `Running`
+and `1/1` is the readiness probe: the pod does not report ready until it has
+proved it can create a workflow run, so `1/1` means the whole chain is up.
+
 The new pod's log shows **one** line:
 
 ```
@@ -73,7 +111,19 @@ That is the demo. The three completed tools were replayed from history, not
 re-executed. The model was not asked again, the order was not looked up twice,
 and the customer gets one draft.
 
-The run shows `completed` in the Console, with every step and which pod ran it.
+Confirm it finished, in whichever surface you prefer:
+
+- **Console** — `diagrid web`, open the `reactor-demos` project and the
+  `ticket-agent` agent. The run is top of the list at `completed`, and opening
+  it shows the step graph: four tool activities, the three from before the
+  kill marked complete, and the whole thing stitched across two pods.
+- **CLI** — `diagrid workflow list --id ticket-agent --project reactor-demos`,
+  which prints a row per run:
+
+  ```
+  APP ID          WORKFLOW ID                       NAME                                 START AT
+  ticket-agent    graph-demo-1-cf7e6da3             dapr.langgraph.TicketAgent.workflow  2026-12-14T17:33:20Z
+  ```
 
 ## If someone asks
 
@@ -99,6 +149,9 @@ Write down the workflow id.
 ```bash
 diagrid workflow list --id ticket-agent --project reactor-demos | tail -3
 ```
+
+Copy the `WORKFLOW ID` of the run you just did — the `graph-demo-1-...` one.
+Demo 3 takes it as its argument.
 
 ## If it goes wrong
 

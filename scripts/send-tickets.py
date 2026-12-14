@@ -1,14 +1,24 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["azure-servicebus"]
+# ///
 """Fill the queue for demo 2.
 
 Reads the connection string from Azure at the moment it is needed and never
 writes it anywhere:
 
-    python scripts/send-tickets.py 60
+    uv run scripts/send-tickets.py 60
 
-Sixty is about right. Thirty was measured end to end and drained in about a
-hundred seconds, which is faster than the segment can be narrated; sixty gives
-you the two minutes demo 2 needs without leaving the queue draining into the
-next thing you want to show.
+Run it with `uv run`, not bare `python`. The dependency block above lets uv
+fetch azure-servicebus into a throwaway environment; a bare `python` fails
+with `ModuleNotFoundError: No module named 'azure'` unless you happen to have
+it installed globally.
+
+Sixty, because it saturates the scalers: KEDA goes to its ceiling of 20
+consumers and 10 agents, where thirty only reached 15 and 8. It does not buy
+much time -- thirty drained in about 100 seconds and sixty in 104, since the
+scaler absorbs the extra work -- so do not send more hoping for a longer
+demo. What you get for the extra thirty is both deployments visibly maxed.
 """
 
 from __future__ import annotations
