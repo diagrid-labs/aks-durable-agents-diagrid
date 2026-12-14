@@ -8,7 +8,7 @@ writes it anywhere:
 Sixty is about right. Thirty was measured end to end and drained in about a
 hundred seconds, which is faster than the segment can be narrated; sixty gives
 you the two minutes demo 2 needs without leaving the queue draining into the
-next slide.
+next thing you want to show.
 """
 
 from __future__ import annotations

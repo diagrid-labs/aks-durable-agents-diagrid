@@ -3,7 +3,7 @@
 One at a time on purpose. The replica count is the demo's dial, so each
 replica has to mean one ticket in flight — a consumer that pulled ten at once
 would make the queue drain without the pod count moving, which is the opposite
-of what the slide claims.
+of what demo 2 claims.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ def main() -> None:
     # consumer dies holding it: at five minutes, one crash-looping consumer
     # locks the whole backlog and the queue serves nothing for five minutes
     # while still reporting every message as active. Measured, not guessed —
-    # it happened here, and on stage it would have looked like KEDA scaling
+    # it happened here, and in a live run it would have looked like KEDA scaling
     # pods against a queue that never drains.
     renewer = AutoLockRenewer(max_lock_renewal_duration=MAX_LOCK_RENEWAL_SECONDS)
 

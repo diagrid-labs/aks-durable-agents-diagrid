@@ -51,7 +51,7 @@ def build_model() -> AzureChatOpenAI:
 
     Fails loudly and specifically: a model misconfiguration otherwise shows up
     as a workflow that retries a failing activity forever, which looks like a
-    Diagrid problem on stage and is not one.
+    Diagrid problem and is not one.
     """
     missing = [
         name

@@ -1,8 +1,9 @@
 # Fallback recordings
 
-The rehearsal page makes these the safety net for the whole session: if a demo
-cannot be rescued in one attempt, play the recording and keep talking. Record
-them during the dress run, before the 16th.
+If you are running these demos in front of people, record them first. Live
+infrastructure fails in ways you cannot fix while anyone is watching, and
+[running-the-demos.md](../docs/running-the-demos.md) makes a recording the
+fallback of last resort for each one.
 
 One file per demo, named so you can find it under pressure:
 
@@ -11,8 +12,8 @@ One file per demo, named so you can find it under pressure:
 - `demo-3-audit-trail.mp4`
 
 Record the terminal panes as they will be on the day, at the font size they
-will be on the day. A recording of a demo that looks different from the live
-one is worse than none: the audience notices the switch.
+will be on the day. A recording that looks different from the live version is
+worse than none: people notice the switch.
 
-Keep them out of git — they are large and this is a public repo. `.gitignore`
+Keep them out of git — they are large and this repo is public. `.gitignore`
 excludes everything here but this file.

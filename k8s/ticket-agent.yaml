@@ -3,7 +3,7 @@
 # The agent connects OUT to its Diagrid sidecar, which the region runs as its
 # own deployment in the project namespace. Nothing calls into this pod to do
 # workflow work: the worker streams it over that outbound connection. That is
-# why killing this pod is safe to do on stage — there is no inbound traffic to
+# why killing this pod is safe — there is no inbound traffic to
 # strand, and the replacement picks the run up from workflow history.
 apiVersion: v1
 kind: Namespace

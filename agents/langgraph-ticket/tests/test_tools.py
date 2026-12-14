@@ -2,7 +2,7 @@
 
 These are the three things the demo depends on and the model cannot be trusted
 to give us: the same ticket always produces the same answer, one tool is slow
-enough that a presenter can delete a pod while it runs, and the tools are
+enough that you can delete a pod while it runs, and the tools are
 declared in the order the system prompt tells the model to call them.
 """
 
@@ -33,7 +33,7 @@ def test_check_refund_policy_is_the_slow_one(monkeypatch) -> None:
 
 
 def test_the_slow_tool_is_configurable(monkeypatch) -> None:
-    """The wait is configurable, for a rehearsal that does not need it."""
+    """The wait is configurable, for a run that does not need it."""
     monkeypatch.setattr(tools, "SLOW_TOOL_SECONDS", 0.0)
     start = time.monotonic()
     check_refund_policy("T-1041")
@@ -58,8 +58,8 @@ def test_every_known_ticket_works_with_every_tool(monkeypatch) -> None:
             assert tool(ticket_id)
 
 def test_the_default_slow_tool_wait_is_long_enough_to_kill_a_pod_in() -> None:
-    """Demo 1 needs a window to delete the pod in, and the runbook promises
-    ten seconds. The other slow-tool tests monkeypatch this value, so with
+    """Demo 1 needs a window to delete the pod in, and the walkthrough
+    promises ten seconds. The other slow-tool tests monkeypatch this value, so with
     SLOW_TOOL_SECONDS=0 exported the whole suite passes green while the demo
     window is gone."""
     assert tools.SLOW_TOOL_SECONDS >= 5

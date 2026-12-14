@@ -1,7 +1,7 @@
 """The report crew's tools, tested without a model or a workflow backend.
 
 The same three things the ticket agent's tools are held to: the same topic
-always produces the same answer, one tool is slow enough that a presenter can
+always produces the same answer, one tool is slow enough that you can
 drain a node while it runs, and the tools are declared in the order the
 prompt tells the crew to use them.
 """

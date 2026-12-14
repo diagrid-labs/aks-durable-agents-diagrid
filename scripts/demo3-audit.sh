@@ -41,7 +41,7 @@ diagrid workflow get "$WORKFLOW_ID" --id "$AGENT" --project "$PROJECT" -o json 2
   python "$(dirname "$0")/verify-summary.py"
 
 # 2. The receipt. --verify checks it before writing, so a bad export fails
-#    here rather than in front of an audience.
+#    here rather than in the middle of a live run.
 echo
 echo "--- 2. Export it as a signed archive ---"
 diagrid workflow archive export "$WORKFLOW_ID" --id "$AGENT" --project "$PROJECT" \

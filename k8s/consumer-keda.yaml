@@ -86,7 +86,7 @@ spec:
   maxReplicaCount: 20
   pollingInterval: 5
   # Short, because the demo is five minutes long and the default five-minute
-  # cooldown would scale back down after the audience had gone.
+  # cooldown would scale back down long after anyone was still watching.
   cooldownPeriod: 30
   triggers:
     - type: azure-servicebus

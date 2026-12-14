@@ -38,7 +38,7 @@ This is not a free-tier setup. Running it leaves three nodes, a Service Bus
 namespace and a container registry billing by the hour, plus Azure OpenAI by
 the token.
 
-Stop the cluster between rehearsals. The Diagrid region and the project
+Stop the cluster when you are not using it. The Diagrid region and the project
 survive a stop and come back when you start it:
 
 ```bash
@@ -250,7 +250,7 @@ curl -X POST http://127.0.0.1:5001/agent/run \
 Expect `"type":"workflow_completed"` and four `TOOL` lines in
 `kubectl logs -n agents -l app=ticket-agent`.
 
-Then go to [docs/rehearsal.md](docs/rehearsal.md).
+Then go to [docs/running-the-demos.md](docs/running-the-demos.md).
 
 ## Known constraints on our subscription
 

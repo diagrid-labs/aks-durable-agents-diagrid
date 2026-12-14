@@ -1,6 +1,6 @@
 # Durable agents on AKS, with Diagrid in the cluster
 
-Three demos for a Microsoft Reactor session: an AI agent that survives losing
+Three demos of durable AI agents on Kubernetes: an agent that survives losing
 its pod, a queue that scales agents with KEDA, and a run you can prove nobody
 altered.
 
@@ -9,7 +9,7 @@ Dapr control plane, the sidecars, the gateway and the PostgreSQL holding
 workflow state — runs on your nodes. Diagrid operates only the control plane
 the in-cluster agent dials out to. `kubectl get pods -A` shows the lot.
 
-| # | Demo | What the audience sees | Script |
+| # | Demo | What you see | Walkthrough |
 |---|------|------------------------|--------|
 | 1 | Kill and drain | A ticket is half-answered, the pod is deleted, another pod finishes the ticket without redoing the work | [docs/demo-1-kill-and-drain.md](docs/demo-1-kill-and-drain.md) |
 | 2 | Scale with KEDA | 60 tickets land on a queue, pods multiply, the queue drains, pods go away | [docs/demo-2-scale-with-keda.md](docs/demo-2-scale-with-keda.md) |
@@ -47,10 +47,10 @@ About forty minutes end to end, most of it waiting.
 ## Run a demo
 
 Once [INFRA.md](INFRA.md) is done and the smoke test passes, start with
-[docs/rehearsal.md](docs/rehearsal.md) — the run sheet, the terminal layout
-and the pre-flight. Each demo then has its own page, linked in the table
-above: what to say, what to run, what the audience sees, the likely questions
-and what to do if it fails live.
+[docs/running-the-demos.md](docs/running-the-demos.md) — the order to run
+them in, the terminal layout and the pre-flight. Each demo then has its own
+page, linked in the table above: what to run, what you should see, the
+questions it tends to raise, and what to do when one fails.
 
 ## Things worth knowing before you copy this
 
@@ -86,7 +86,7 @@ agents/crewai-report/      the report crew, same shape
 consumer/                  pulls tickets off Service Bus, one per replica
 k8s/                       deployments, services, KEDA ScaledObjects
 scripts/                   build the environment, drive the demos
-docs/                      one page per demo, plus the rehearsal
+docs/                      one page per demo, plus how to run them
 ```
 
 Run the tests with `uv run pytest tests/ -q` in any of the three Python

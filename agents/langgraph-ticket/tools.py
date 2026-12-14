@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import time
 
-# How long check_refund_policy takes. Ten seconds gives a presenter room to
+# How long check_refund_policy takes. Ten seconds gives you room to
 # delete a pod while the tool is in flight, which is demo 1, and it is also
 # what paces demo 2: sixty tickets at this speed takes the two minutes that
 # segment needs. Both manifests set it to 10; a test pins the default, because

@@ -1,6 +1,7 @@
 """What the consumer must get right for demo 2 to be honest.
 
-The queue depth is the demo's whole visual: KEDA reads it, the audience reads
+The queue depth is the demo's whole visual: KEDA reads it, and so does anyone
+watching
 the replica count beside it. Anything that settles a message before its work
 is done makes the graph lie, and anything that starts a second run for a
 redelivered message makes the agent lie.

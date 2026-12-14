@@ -3,7 +3,7 @@
 `diagrid workflow get` prints the whole history, and the run's output field
 alone is tens of thousands of characters of model metadata: on a projector it
 scrolls for a page and a half and the line that matters goes past. Do not run
-it bare on stage, and do not grep it either — "status" matches inside the
+it bare in a live run, and do not grep it either — "status" matches inside the
 payload as well as outside it.
 
 The JSON has three top-level blocks: execution, history and verification.

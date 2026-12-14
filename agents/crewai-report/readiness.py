@@ -151,6 +151,6 @@ def serve_readiness(readiness: Readiness, port: int) -> None:
 
         def log_message(self, *args) -> None:
             """Silence it: kubelet probes every few seconds and the demo
-            audience reads this log."""
+            reader of this log needs it."""
 
     HTTPServer(("0.0.0.0", port), Handler).serve_forever()

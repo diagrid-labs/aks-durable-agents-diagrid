@@ -1,7 +1,6 @@
 # Demo 2: scale with KEDA
 
-**After Mark's slide:** Open source foundation
-**Budget:** 5 minutes
+**Runs for:** about 5 minutes
 **Claim:** Durable agents are ordinary Kubernetes workloads. They scale the
 way everything else on the cluster scales.
 

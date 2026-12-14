@@ -1,7 +1,6 @@
 # Demo 1: kill and drain
 
-**After Mark's slide:** The developer reality
-**Budget:** 8 minutes
+**Runs for:** about 8 minutes
 **Claim:** An agent that loses its pod mid-thought does not lose its work, and
 does not redo what it already did.
 
@@ -28,7 +27,7 @@ refund policy — that tool takes ten seconds on purpose — then drafts a reply
 ```bash
 curl -X POST http://127.0.0.1:5001/agent/run \
   -H "Content-Type: application/json" \
-  -d '{"task":"Handle ticket T-1042","session_id":"reactor-demo-1"}'
+  -d '{"task":"Handle ticket T-1042","session_id":"demo-1"}'
 ```
 
 The log prints a line per tool:
@@ -50,7 +49,7 @@ kubectl delete pod -n agents -l app=ticket-agent --grace-period=5
 
 The curl connection dies. **Say so.** `POST /agent/run` holds the connection
 until the workflow finishes, so killing the pod kills the response while the
-work carries on. Someone in the audience will notice; it is better coming from
+work carries on. Someone watching will notice; it is better coming from
 you, and it is the point: the caller's connection is not the unit of
 durability.
 

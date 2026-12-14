@@ -1,7 +1,6 @@
 # Demo 3: the audit trail
 
-**After Mark's slide:** Diagrid positioning
-**Budget:** 4 minutes
+**Runs for:** about 4 minutes
 **Claim:** You can prove what an agent did, to someone who does not trust you.
 
 ## Before you start
@@ -81,7 +80,7 @@ block after it.
 ## If it goes wrong
 
 - **`verify-summary.py` exits non-zero:** that run is not fully verified. Pick
-  another; do not improvise on stage.
+  another; do not improvise mid-run.
 - **Export fails:** the run is not terminal yet. Only completed, failed and
   terminated runs can be exported.
 - **Never run `diagrid workflow get` bare.** It prints the entire history —
