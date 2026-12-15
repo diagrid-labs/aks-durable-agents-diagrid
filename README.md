@@ -39,10 +39,56 @@ demo 3's signatures worth anything.
 | 2 | Scale with KEDA | 60 tickets land on a queue, pods multiply, the queue drains, pods go away | [docs/demo-2-scale-with-keda.md](docs/demo-2-scale-with-keda.md) |
 | 3 | Audit trail | The run is exported, verified offline, then altered by one field and rejected | [docs/demo-3-audit-trail.md](docs/demo-3-audit-trail.md) |
 
-Two agents, two frameworks, one project: a **LangGraph** ticket agent and a
-**CrewAI** report crew. Both run under the `diagrid` package's workflow
-runners, so every model turn and every tool call is a workflow activity, and
-both appear in the Diagrid Console with their step graphs.
+## What the agents do
+
+Two agents, two frameworks, one project. Both run under the `diagrid`
+package's workflow runners, so every model turn and every tool call is a
+workflow activity, and both appear in the Diagrid Console with their step
+graphs.
+
+The **LangGraph ticket agent** handles customer support. Give it a ticket id
+and it classifies the request, looks up the order behind it, checks which
+policy applies, then files a draft reply: four tools, one at a time, each
+step built on the answer before it.
+
+```bash
+curl -X POST http://127.0.0.1:5001/agent/run \
+  -H "Content-Type: application/json" \
+  -d '{"task":"Handle ticket T-1042","session_id":"demo"}'
+```
+
+```
+TOOL classify_ticket T-1042
+TOOL look_up_order T-1042
+TOOL check_refund_policy T-1042 (slow)
+TOOL draft_reply T-1042
+```
+
+About fifteen seconds, and the response carries `"type":
+"workflow_completed"` with the draft id and a sentence on what the agent
+decided. Demo 2 removes the curl: tickets land on an Azure Service Bus queue,
+and a consumer posts them to the agent, one in flight per replica.
+
+**There is no support system behind this.**
+`agents/langgraph-ticket/tools.py` holds three tickets — a damaged order, a
+wrong size, a double charge — and every tool answer is derived from that
+fixture. Two consequences, both deliberate and both load-bearing:
+
+- **The tools are deterministic.** Called twice with the same ticket, a tool
+  answers the same way. That is what makes demo 1 checkable by eye: a step
+  replayed from history and a step that runs fresh agree, so anything that
+  reappears in the log is work being redone.
+- **`check_refund_policy` sleeps ten seconds.** It is the window you delete
+  the pod in, and it is what paces demo 2 — sixty tickets at that speed fill
+  the segment.
+
+Swap the fixture for a real API and nothing else about the demos changes.
+
+The **CrewAI report crew** is the second framework, not a third demo: a
+research writer that finds sources, reads background and drafts an outline.
+No demo drives it. It is deployed and registered so you can see one project
+running a LangGraph graph and a CrewAI loop side by side, each with its own
+step graph in the Console.
 
 ## What makes it durable
 
